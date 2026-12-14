@@ -34,8 +34,8 @@ jobs:
         working-directory: android
         env:
           VERSION_CODE: ${{ github.run_number }}
-        run: ./gradlew assembleDebug --no-daemon
-      - run: cp android/app/build/outputs/apk/debug/app-debug.apk MyTasks.apk
+        run: ./gradlew assembleSideloadDebug --no-daemon
+      - run: cp android/app/build/outputs/apk/sideload/debug/app-sideload-debug.apk MyTasks.apk
       # The installed app reads this to offer an update when it opens.
       - run: echo '{"versionCode":${{ github.run_number }},"versionName":"1.0.${{ github.run_number }}"}' > version.json
       - uses: actions/upload-artifact@v4

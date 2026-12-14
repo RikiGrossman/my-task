@@ -1,0 +1,48 @@
+name: Play bundle
+
+# Builds the Google Play edition (com.mytasks.app.play) as an unsigned .aab on the "play-latest"
+# pre-release on every update of main. It is signed with the Play upload key before it goes to
+# the internal testing track.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: play-bundle
+  cancel-in-progress: false
+
+
+jobs:
+  aab:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - run: npm ci
+      - run: npx cap sync android
+      - name: Build bundle
+        working-directory: android
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+        run: ./gradlew bundlePlayRelease --no-daemon
+      - name: Publish unsigned bundle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/app/build/outputs/bundle/playRelease/app-play-release.aab MyTasks-play-unsigned.aab
+          gh release delete play-latest --yes --cleanup-tag || true
+          gh release create play-latest MyTasks-play-unsigned.aab --prerelease \
+            --target "$GITHUB_SHA" --title "Play bundle 1.0.${{ github.run_number }}" \
+            --notes "build:${{ github.run_number }} (unsigned, for Google Play)"
