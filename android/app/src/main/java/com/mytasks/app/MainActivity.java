@@ -17,7 +17,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(TasksBridgePlugin.class);
-        registerPlugin(AppUpdatePlugin.class);
+        if (!BuildConfig.PLAY_STORE) registerPlugin(AppUpdatePlugin.class);
         registerPlugin(SpeechRecognizerPlugin.class);
         super.onCreate(savedInstanceState);
         readIntent(getIntent());

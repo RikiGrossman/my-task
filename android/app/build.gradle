@@ -25,6 +25,23 @@ android {
             keyPassword 'android'
         }
     }
+    buildFeatures {
+        buildConfig true
+    }
+    // sideload: the APK from GitHub with in-app update (unchanged).
+    // play: Google Play edition, own package name so both can sit side by side, no in-app update.
+    flavorDimensions "store"
+    productFlavors {
+        sideload {
+            dimension "store"
+            buildConfigField "boolean", "PLAY_STORE", "false"
+        }
+        play {
+            dimension "store"
+            applicationIdSuffix ".play"
+            buildConfigField "boolean", "PLAY_STORE", "true"
+        }
+    }
     buildTypes {
         debug {
             signingConfig signingConfigs.debug
