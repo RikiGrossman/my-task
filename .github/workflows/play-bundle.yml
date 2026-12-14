@@ -1,14 +1,25 @@
 name: Play bundle
 
-# Builds the Google Play edition (com.mytasks.app.play) as an unsigned .aab on the "play-latest"
-# pre-release. It is signed with the Play upload key before upload.
+# Builds the Google Play edition (com.mytasks.app.play) on every update of main.
+# When the PLAY_UPLOAD_KEYSTORE secret exists, the bundle is signed with the Play upload key
+# and sent to the internal testing track, so testers get the update from the Play Store.
 on:
   push:
-    branches: [claude/play-store]
+    branches: [main, claude/play-store]
   workflow_dispatch:
 
 permissions:
   contents: write
+  id-token: write
+
+concurrency:
+  group: play-bundle
+  cancel-in-progress: false
+
+env:
+  PACKAGE: com.mytasks.app.play
+  WIF_PROVIDER: projects/938512756188/locations/global/workloadIdentityPools/github/providers/github-actions
+  SERVICE_ACCOUNT: github-play-upload@baktana-billing.iam.gserviceaccount.com
 
 jobs:
   aab:
@@ -31,7 +42,7 @@ jobs:
         env:
           VERSION_CODE: ${{ github.run_number }}
         run: ./gradlew bundlePlayRelease --no-daemon
-      - name: Publish
+      - name: Publish unsigned bundle
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -40,3 +51,47 @@ jobs:
           gh release create play-latest MyTasks-play-unsigned.aab --prerelease \
             --target "$GITHUB_SHA" --title "Play bundle 1.0.${{ github.run_number }}" \
             --notes "build:${{ github.run_number }} (unsigned, for Google Play)"
+
+      - name: Check for upload key
+        id: key
+        env:
+          KEYSTORE: ${{ secrets.PLAY_UPLOAD_KEYSTORE }}
+        run: |
+          if [ -n "$KEYSTORE" ] && [ "$GITHUB_REF" = "refs/heads/main" ]; then echo "upload=true" >> "$GITHUB_OUTPUT"; else echo "upload=false" >> "$GITHUB_OUTPUT"; fi
+      - name: Sign with the upload key
+        if: steps.key.outputs.upload == 'true'
+        env:
+          KEYSTORE: ${{ secrets.PLAY_UPLOAD_KEYSTORE }}
+        run: |
+          echo "$KEYSTORE" | tr -d ' \n\r' | base64 -d > "$RUNNER_TEMP/upload.p12"
+          cp MyTasks-play-unsigned.aab MyTasks-play.aab
+          jarsigner -storetype PKCS12 -keystore "$RUNNER_TEMP/upload.p12" -storepass mytask-upload \
+            -sigalg SHA256withRSA -digestalg SHA-256 MyTasks-play.aab upload
+          rm -f "$RUNNER_TEMP/upload.p12"
+          jarsigner -verify MyTasks-play.aab
+      - name: Sign in to Google Play
+        if: steps.key.outputs.upload == 'true'
+        id: gcp
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ env.WIF_PROVIDER }}
+          service_account: ${{ env.SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/androidpublisher
+      - name: Upload to internal testing
+        if: steps.key.outputs.upload == 'true'
+        env:
+          TOKEN: ${{ steps.gcp.outputs.access_token }}
+          VERSION_CODE: ${{ github.run_number }}
+        run: |
+          set -euo pipefail
+          API=https://androidpublisher.googleapis.com/androidpublisher/v3/applications/$PACKAGE
+          EDIT=$(curl -sS --fail-with-body -X POST -H "Authorization: Bearer $TOKEN" "$API/edits" | jq -r .id)
+          curl -sS --fail-with-body -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/octet-stream" \
+            --data-binary @MyTasks-play.aab \
+            "https://androidpublisher.googleapis.com/upload/androidpublisher/v3/applications/$PACKAGE/edits/$EDIT/bundles?uploadType=media" | jq '{versionCode}'
+          curl -sS --fail-with-body -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+            -d "{\"track\":\"internal\",\"releases\":[{\"name\":\"1.0.$VERSION_CODE\",\"versionCodes\":[\"$VERSION_CODE\"],\"status\":\"completed\"}]}" \
+            "$API/edits/$EDIT/tracks/internal" | jq '.releases[0] | {name, status}'
+          curl -sS --fail-with-body -X POST -H "Authorization: Bearer $TOKEN" "$API/edits/$EDIT:commit" | jq '{id}'
+          echo "Uploaded 1.0.$VERSION_CODE to internal testing"
