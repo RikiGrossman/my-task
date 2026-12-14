@@ -476,6 +476,9 @@ async function scheduleReminders() {
         list.push({ id: 2147483200 + i, title: 'עדכון יעדים', body, channelId: 'reminders', schedule: { at, allowWhileIdle: true } });
       }
     }
+    let exact = true;
+    try { exact = (await LN.checkExactNotificationSetting()).exact_alarm === 'granted'; } catch (e) {}
+    if (!exact) list.forEach((n) => { n.isExactNotification = false; });
     if (list.length) await LN.schedule({ notifications: list });
   } catch (e) {}
 }
@@ -596,8 +599,12 @@ function acctRender() {
   if (!cloudReady()) {
     h = '<h2>חשבון וסנכרון</h2><p>כדי לשמור את הנתונים בחשבון צריך לחבר את האפליקציה לשירות ענן (Firebase) פעם אחת. ההוראות ב-README.</p><button class="btn" data-a="close">סגירה</button>';
   } else if (acct) {
-    h = '<h2>החשבון שלי</h2><p dir="ltr" style="margin:0;text-align:right">' + esc(acct.email || '') + '</p><p style="margin:0">הנתונים נשמרים בחשבון, ואפשר להתחבר איתו מכל מכשיר או אחרי התקנה מחדש.</p>' + msg(syncMsg) +
-      '<button class="btn pri" data-a="sync">סנכרון עכשיו</button><button class="btn danger" data-a="out">התנתקות</button><button class="btn" data-a="close">סגירה</button>';
+    h = '<h2>החשבון שלי</h2><p dir="ltr" style="margin:0;text-align:right">' + esc(acct.email || '') + '</p><p style="margin:0">הנתונים נשמרים בחשבון, ואפשר להתחבר איתו מכל מכשיר או אחרי התקנה מחדש.</p>' +
+      (acctRender.del
+        ? '<p style="margin:0"><b>מחיקת החשבון</b> מוחקת את החשבון ואת כל מה ששמור בו בענן, לתמיד. הנתונים שבמכשיר הזה נשארים. כדי לאשר, כתבי את הסיסמה.</p>' +
+          '<input id="aPass" type="password" dir="ltr" autocomplete="current-password" placeholder="סיסמה" aria-label="סיסמה">' + msg(syncMsg, true) +
+          '<button class="btn danger" data-a="delgo">למחוק את החשבון לתמיד</button><button class="btn" data-a="delno">ביטול</button>'
+        : msg(syncMsg) + '<button class="btn pri" data-a="sync">סנכרון עכשיו</button><button class="btn danger" data-a="out">התנתקות</button><button class="btn danger" data-a="del">מחיקת החשבון</button><button class="btn" data-a="close">סגירה</button>');
   } else {
     const reg = acctRender.reg;
     h = '<h2>' + (reg ? 'יצירת חשבון' : 'התחברות') + '</h2><p style="margin:0">הנתונים יישמרו בחשבון, גם אם תתקיני מחדש או תיכנסי ממכשיר אחר.</p>' +
@@ -611,13 +618,30 @@ function acctRender() {
   el.innerHTML = '<div class="acct-in" role="dialog" aria-modal="true">' + h + '</div>';
   if (keep && $('aEmail')) { $('aEmail').value = keep[0]; $('aPass').value = keep[1]; }
 }
-function acctOpen() { syncMsg = ''; $('acct').hidden = false; acctRender(); }
+function acctOpen() { syncMsg = ''; acctRender.del = false; $('acct').hidden = false; acctRender(); }
 async function acctAct(a) {
   const err = (t) => { syncMsg = t; acctRender(); };
   if (a === 'close') { $('acct').hidden = true; return; }
   if (a === 'toggle') { acctRender.reg = !acctRender.reg; syncMsg = ''; return acctRender(); }
   if (a === 'out') { clearTimeout(pushTimer); if (meta.local > (meta.synced || 0)) await cloudPush(); acct = null; saveAcct(); meta = {}; saveMeta(); $('acct').hidden = true; toast('התנתקת. הנתונים נשארו במכשיר הזה.'); return; }
   if (a === 'sync') { syncMsg = 'מסנכרנת...'; acctRender(); await cloudSync(false); return; }
+  if (a === 'del' || a === 'delno') { acctRender.del = a === 'del'; syncMsg = ''; return acctRender(); }
+  if (a === 'delgo') {
+    const pw = $('aPass') ? $('aPass').value : '';
+    if (!pw) return err('כתבי את הסיסמה כדי לאשר.');
+    syncMsg = 'מוחקת...'; acctRender();
+    try {
+      // sign in again so the delete runs on a fresh login
+      setSession(await authCall('signInWithPassword', { email: acct.email, password: pw, returnSecureToken: true }));
+      clearTimeout(pushTimer);
+      const r = await fetch(docUrl(), { method: 'DELETE', headers: { Authorization: 'Bearer ' + acct.idToken } });
+      if (!r.ok && r.status !== 404) throw new Error('DEL ' + r.status);
+      await authCall('delete', { idToken: acct.idToken });
+      acct = null; saveAcct(); meta = {}; saveMeta(); acctRender.del = false;
+      $('acct').hidden = true; toast('החשבון נמחק. הנתונים שבמכשיר הזה נשארו.');
+    } catch (e) { err(authErr(e.message)); }
+    return;
+  }
   const email = ($('aEmail').value || '').trim(), pass = $('aPass') ? $('aPass').value : '';
   if (a === 'reset') {
     if (!email) return err('כתבי קודם את האימייל.');
@@ -1247,6 +1271,10 @@ async function bellState() {
 $('bell').addEventListener('click', async () => {
   if (NATIVE && P.LocalNotifications) {
     try { await P.LocalNotifications.requestPermissions(); } catch (e) {}
+    try {
+      const ex = await P.LocalNotifications.checkExactNotificationSetting();
+      if (ex.exact_alarm !== 'granted' && confirm('כדי שתזכורות יגיעו בדיוק בזמן, צריך לאשר "התראות ותזכורות" בהגדרות. לפתוח את ההגדרות?')) await P.LocalNotifications.changeExactNotificationSetting();
+    } catch (e) {}
     bellState(); scheduleReminders(); return;
   }
   try {
