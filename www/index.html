@@ -254,6 +254,7 @@ form { display: flex; gap: 8px; align-items: stretch; }
 .acct-in input { width: 100%; min-height: 48px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: inherit; font-size: 1rem; }
 .acct-msg { color: var(--muted); font-size: .9rem; min-height: 1.2em; }
 .acct-msg.err { color: var(--late); }
+.acct-privacy { display: block; text-align: center; font-size: .85rem; color: var(--muted); margin-top: .25rem; }
 </style>
 
 </head>
@@ -592,6 +593,7 @@ async function cloudSync(first) {
   } catch (e) { syncMsg = e.message === 'AUTH' ? 'צריך להתחבר מחדש.' : 'אין חיבור לענן כרגע. הנתונים נשמרים במכשיר ויסונכרנו אחר כך.'; }
   acctRender();
 }
+const PRIVACY_URL = 'https://docs.google.com/document/d/e/2PACX-1vSdw1Nqrr47EjNLTyIFvrM5bu75Xvg2TrjbhnkN0yiB_wKDcZZX_vEBKjmGAXSsxwuKStx591vWZBdF/pub';
 function acctRender() {
   const el = $('acct'); if (el.hidden) return;
   const msg = (t, err) => '<div class="acct-msg' + (err ? ' err' : '') + '" id="acctMsg" role="status">' + esc(t || '') + '</div>';
@@ -615,7 +617,7 @@ function acctRender() {
       (reg ? '' : '<button class="btn" data-a="reset">שכחתי סיסמה</button>') + '<button class="btn" data-a="close">סגירה</button>';
   }
   const keep = el.querySelector('#aEmail') ? [$('aEmail').value, $('aPass').value] : null;
-  el.innerHTML = '<div class="acct-in" role="dialog" aria-modal="true">' + h + '</div>';
+  el.innerHTML = '<div class="acct-in" role="dialog" aria-modal="true">' + h + '<a class="acct-privacy" href="' + PRIVACY_URL + '" target="_blank" rel="noopener">מדיניות פרטיות</a></div>';
   if (keep && $('aEmail')) { $('aEmail').value = keep[0]; $('aPass').value = keep[1]; }
 }
 function acctOpen() { syncMsg = ''; acctRender.del = false; $('acct').hidden = false; acctRender(); }
