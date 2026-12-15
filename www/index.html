@@ -1080,7 +1080,19 @@ $('impgo').addEventListener('click', () => {
 /* in-app update (Android): the release publishes version.json next to the APK */
 const REL = 'https://github.com/RikiGrossman/my-task/releases/download/latest';
 let updLast = 0, updVer = null;
+/* Google Play edition: ask Play on open; if a newer version is waiting, open Play's update screen.
+   If it was closed, don't ask again until the app is opened fresh. An update cut off midway is resumed. */
+let playAsked = false, playLast = 0;
+async function checkPlayUpdate() {
+  if (Date.now() - playLast < 60000) return;
+  playLast = Date.now();
+  try {
+    const r = await P.PlayUpdate.check();
+    if (r.inProgress || (r.available && r.immediateAllowed && !playAsked)) { playAsked = true; await P.PlayUpdate.update(); }
+  } catch (e) {}
+}
 async function checkUpdate() {
+  if (NATIVE && P.PlayUpdate) return checkPlayUpdate();
   if (!NATIVE || !P.AppUpdate || Date.now() - updLast < 600000) return;
   updLast = Date.now();
   try {

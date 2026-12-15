@@ -3,6 +3,7 @@ package com.mytasks.app;
 import android.content.Intent;
 import android.os.Bundle;
 import com.getcapacitor.BridgeActivity;
+import com.getcapacitor.Plugin;
 
 public class MainActivity extends BridgeActivity {
     private static String pendingAction = null;
@@ -18,9 +19,19 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(TasksBridgePlugin.class);
         if (!BuildConfig.PLAY_STORE) registerPlugin(AppUpdatePlugin.class);
+        else registerPlayUpdate();
         registerPlugin(SpeechRecognizerPlugin.class);
         super.onCreate(savedInstanceState);
         readIntent(getIntent());
+    }
+
+    /** Play edition only: PlayUpdatePlugin lives in src/play, so it is looked up by name. */
+    @SuppressWarnings("unchecked")
+    private void registerPlayUpdate() {
+        try {
+            registerPlugin((Class<? extends Plugin>) Class.forName("com.mytasks.app.PlayUpdatePlugin"));
+        } catch (ClassNotFoundException ignored) {
+        }
     }
 
     @Override
