@@ -29,7 +29,8 @@ android {
         buildConfig true
     }
     // sideload: the APK from GitHub with in-app update (unchanged).
-    // play: Google Play edition, own package name so both can sit side by side, no in-app update.
+    // play: Google Play edition, own package name so both can sit side by side; Play itself updates it,
+    // and the app opens Play's update screen when a newer version is waiting (PlayUpdatePlugin).
     flavorDimensions "store"
     productFlavors {
         sideload {
@@ -69,6 +70,8 @@ dependencies {
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
     implementation project(':capacitor-cordova-android-plugins')
+    // Google Play in-app updates (Play edition only, see src/play/.../PlayUpdatePlugin.java)
+    playImplementation "com.google.android.play:app-update:2.1.0"
 }
 
 apply from: 'capacitor.build.gradle'

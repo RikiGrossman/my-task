@@ -6,13 +6,16 @@ name: Play bundle
 on:
   push:
     branches: [main]
+  # A pull request only builds both editions as a check; it publishes nothing.
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: write
 
 concurrency:
-  group: play-bundle
+  group: play-bundle-${{ github.ref }}
   cancel-in-progress: false
 
 
@@ -37,7 +40,12 @@ jobs:
         env:
           VERSION_CODE: ${{ github.run_number }}
         run: ./gradlew bundlePlayRelease --no-daemon
+      - name: Also build the GitHub (sideload) edition on a pull request
+        if: github.event_name == 'pull_request'
+        working-directory: android
+        run: ./gradlew assembleSideloadDebug --no-daemon
       - name: Publish unsigned bundle
+        if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
