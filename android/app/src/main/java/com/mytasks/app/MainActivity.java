@@ -21,6 +21,7 @@ public class MainActivity extends BridgeActivity {
         if (!BuildConfig.PLAY_STORE) registerPlugin(AppUpdatePlugin.class);
         else registerPlayUpdate();
         registerPlugin(SpeechRecognizerPlugin.class);
+        registerPlugin(GoogleSignInPlugin.class);
         super.onCreate(savedInstanceState);
         readIntent(getIntent());
     }

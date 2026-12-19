@@ -512,6 +512,9 @@ async function nativeResume() {
 /* ---------- account + cloud sync (Firebase Auth + Firestore, REST) ---------- */
 /* Fill these in after creating a Firebase project - see README. */
 const FIREBASE = { apiKey: 'AIzaSyBcSXMgvI_d28gKkt_n-oqAiqrZLyRF2dY', projectId: 'sport-cfddd' };
+/* "Web client ID" of the Firebase project (Authentication -> Sign-in method -> Google -> Web SDK configuration). Public.
+   While it is empty the "Continue with Google" button stays hidden. See README. */
+const GOOGLE_WEB_CLIENT_ID = '';
 const AKEY = 'my-account-v1', MKEY = 'my-sync-meta-v1';
 let acct = (() => { try { return JSON.parse(localStorage.getItem(AKEY)) || null; } catch (e) { return null; } })();
 let meta = (() => { try { return JSON.parse(localStorage.getItem(MKEY)) || {}; } catch (e) { return {}; } })();
@@ -527,7 +530,7 @@ function acctLabel() { $('acctTxt').textContent = acct ? 'מחוברת' : 'חש�
 function authErr(code) {
   const m = { EMAIL_EXISTS: 'כבר קיים חשבון עם האימייל הזה. אפשר להתחבר.', EMAIL_NOT_FOUND: 'אין חשבון עם האימייל הזה.',
     INVALID_PASSWORD: 'סיסמה שגויה.', INVALID_LOGIN_CREDENTIALS: 'אימייל או סיסמה שגויים.', INVALID_EMAIL: 'כתובת האימייל לא תקינה.',
-    MISSING_PASSWORD: 'צריך להזין סיסמה.', USER_DISABLED: 'החשבון חסום.', TOO_MANY_ATTEMPTS_TRY_LATER: 'יותר מדי ניסיונות. כדאי לנסות שוב בעוד כמה דקות.' };
+    MISSING_PASSWORD: 'צריך להזין סיסמה.', GOOGLE_NO_ACCOUNT: 'לא נמצא חשבון Google בטלפון. אפשר להוסיף חשבון בהגדרות הטלפון, או להתחבר עם אימייל וסיסמה.', GOOGLE_FAILED: 'הכניסה עם Google לא הצליחה. אפשר להתחבר עם אימייל וסיסמה.', USER_DISABLED: 'החשבון חסום.', TOO_MANY_ATTEMPTS_TRY_LATER: 'יותר מדי ניסיונות. כדאי לנסות שוב בעוד כמה דקות.' };
   const k = String(code || '').split(' ')[0].split(':')[0];
   if (/^WEAK_PASSWORD/.test(k)) return 'הסיסמה חלשה מדי (לפחות 6 תווים).';
   return m[k] || 'משהו השתבש (' + k + '). בדקי חיבור לאינטרנט ונסי שוב.';
@@ -538,7 +541,17 @@ async function authCall(ep, body) {
   if (!r.ok) throw new Error((j.error && j.error.message) || 'ERR');
   return j;
 }
-function setSession(j) { acct = { uid: j.localId, email: j.email || (acct && acct.email), idToken: j.idToken, refresh: j.refreshToken, exp: Date.now() + (Number(j.expiresIn) || 3600) * 1000 - 60000 }; saveAcct(); }
+function setSession(j, google) { acct = { uid: j.localId, email: j.email || (acct && acct.email), idToken: j.idToken, refresh: j.refreshToken, exp: Date.now() + (Number(j.expiresIn) || 3600) * 1000 - 60000 }; if (google) acct.google = true; saveAcct(); }
+/* Sign in with Google: Android's account picker (GoogleSignInPlugin) gives an ID token, which Firebase Auth exchanges for a session. */
+const googleReady = () => NATIVE && !!GOOGLE_WEB_CLIENT_ID && !!(P.GoogleSignIn);
+async function googleLogin() {
+  let r;
+  try { r = await P.GoogleSignIn.signIn({ webClientId: GOOGLE_WEB_CLIENT_ID }); }
+  catch (e) { throw new Error('GOOGLE_' + String((e && (e.message || e.code)) || 'failed').toUpperCase()); }
+  const j = await authCall('signInWithIdp', { postBody: 'id_token=' + encodeURIComponent(r.idToken) + '&providerId=google.com', requestUri: 'http://localhost', returnIdpCredential: true, returnSecureToken: true });
+  if (!j.idToken) throw new Error('GOOGLE_FAILED');
+  return j;
+}
 async function token() {
   if (!acct) throw new Error('NOAUTH');
   if (Date.now() < acct.exp) return acct.idToken;
@@ -603,8 +616,8 @@ function acctRender() {
   } else if (acct) {
     h = '<h2>החשבון שלי</h2><p dir="ltr" style="margin:0;text-align:right">' + esc(acct.email || '') + '</p><p style="margin:0">הנתונים נשמרים בחשבון, ואפשר להתחבר איתו מכל מכשיר או אחרי התקנה מחדש.</p>' +
       (acctRender.del
-        ? '<p style="margin:0"><b>מחיקת החשבון</b> מוחקת את החשבון ואת כל מה ששמור בו בענן, לתמיד. הנתונים שבמכשיר הזה נשארים. כדי לאשר, כתבי את הסיסמה.</p>' +
-          '<input id="aPass" type="password" dir="ltr" autocomplete="current-password" placeholder="סיסמה" aria-label="סיסמה">' + msg(syncMsg, true) +
+        ? '<p style="margin:0"><b>מחיקת החשבון</b> מוחקת את החשבון ואת כל מה ששמור בו בענן, לתמיד. הנתונים שבמכשיר הזה נשארים. כדי לאשר, ' + (acct.google ? 'תיפתח כניסה מחדש עם Google.' : 'כתבי את הסיסמה.') + '</p>' +
+          (acct.google ? '' : '<input id="aPass" type="password" dir="ltr" autocomplete="current-password" placeholder="סיסמה" aria-label="סיסמה">') + msg(syncMsg, true) +
           '<button class="btn danger" data-a="delgo">למחוק את החשבון לתמיד</button><button class="btn" data-a="delno">ביטול</button>'
         : msg(syncMsg) + '<button class="btn pri" data-a="sync">סנכרון עכשיו</button><button class="btn danger" data-a="out">התנתקות</button><button class="btn danger" data-a="del">מחיקת החשבון</button><button class="btn" data-a="close">סגירה</button>');
   } else {
@@ -613,6 +626,7 @@ function acctRender() {
       '<input id="aEmail" type="email" dir="ltr" autocomplete="email" placeholder="אימייל" aria-label="אימייל">' +
       '<input id="aPass" type="password" dir="ltr" autocomplete="' + (reg ? 'new-password' : 'current-password') + '" placeholder="סיסמה (לפחות 6 תווים)" aria-label="סיסמה">' + msg(syncMsg, true) +
       '<button class="btn pri" data-a="' + (reg ? 'reg' : 'in') + '">' + (reg ? 'יצירת חשבון' : 'התחברות') + '</button>' +
+      (googleReady() ? '<button class="btn" data-a="google">המשך עם Google</button>' : '') +
       '<button class="btn" data-a="toggle">' + (reg ? 'יש לי כבר חשבון' : 'חשבון חדש') + '</button>' +
       (reg ? '' : '<button class="btn" data-a="reset">שכחתי סיסמה</button>') + '<button class="btn" data-a="close">סגירה</button>';
   }
@@ -630,11 +644,12 @@ async function acctAct(a) {
   if (a === 'del' || a === 'delno') { acctRender.del = a === 'del'; syncMsg = ''; return acctRender(); }
   if (a === 'delgo') {
     const pw = $('aPass') ? $('aPass').value : '';
-    if (!pw) return err('כתבי את הסיסמה כדי לאשר.');
+    if (!acct.google && !pw) return err('כתבי את הסיסמה כדי לאשר.');
     syncMsg = 'מוחקת...'; acctRender();
     try {
-      // sign in again so the delete runs on a fresh login
-      setSession(await authCall('signInWithPassword', { email: acct.email, password: pw, returnSecureToken: true }));
+      // sign in again so the delete runs on a fresh login (Google accounts: the Google account picker again)
+      if (acct.google) setSession(await googleLogin(), true);
+      else setSession(await authCall('signInWithPassword', { email: acct.email, password: pw, returnSecureToken: true }));
       clearTimeout(pushTimer);
       const r = await fetch(docUrl(), { method: 'DELETE', headers: { Authorization: 'Bearer ' + acct.idToken } });
       if (!r.ok && r.status !== 404) throw new Error('DEL ' + r.status);
@@ -642,6 +657,17 @@ async function acctAct(a) {
       acct = null; saveAcct(); meta = {}; saveMeta(); acctRender.del = false;
       $('acct').hidden = true; toast('החשבון נמחק. הנתונים שבמכשיר הזה נשארו.');
     } catch (e) { err(authErr(e.message)); }
+    return;
+  }
+  if (a === 'google') {
+    syncMsg = 'רגע...'; acctRender();
+    try {
+      const j = await googleLogin();
+      setSession(j, true);
+      meta = j.isNewUser ? { local: meta.local } : {}; saveMeta(); syncMsg = '';
+      await cloudSync(true);
+      acctRender();
+    } catch (e) { if (/GOOGLE_(CANCELLED|CANCELED)/.test(e.message)) { syncMsg = ''; acctRender(); } else err(authErr(e.message)); }
     return;
   }
   const email = ($('aEmail').value || '').trim(), pass = $('aPass') ? $('aPass').value : '';

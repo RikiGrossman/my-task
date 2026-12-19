@@ -32,3 +32,15 @@
    ```
 4. Project settings -> General -> Your apps -> מוסיפים אפליקציית Web, ומעתיקים `apiKey` ו־`projectId`.
 5. ב־`www/index.html` ממלאים אותם בשורה `const FIREBASE = { apiKey: '', projectId: '' };`.
+
+### כניסה עם Google
+
+בנוסף לאימייל וסיסמה יש כפתור "המשך עם Google" בחלון החשבון. Google לא מאפשרת כניסה בתוך ה-WebView, ולכן זה עובד דרך בורר החשבונות של אנדרואיד (`GoogleSignInPlugin.java`, Credential Manager), ו-Firebase מקבל את ה-ID token (`accounts:signInWithIdp`). מחיקת חשבון של מי שנכנסת עם Google מאשרת בכניסה מחדש עם Google, לא בסיסמה.
+
+הגדרות חד-פעמיות (לא בקוד), באותו פרויקט Firebase (`sport-cfddd`, אותו אחד של אפליקציית האימונים):
+1. Firebase ← Authentication ← Sign-in method ← Add new provider ← **Google** ← Enable ← Save (אם כבר הופעל בשביל אפליקציית האימונים, אין צורך לעשות שוב).
+2. באותו מסך, תחת **Web SDK configuration**, מעתיקים את **Web client ID** ומדביקים אותו ב-`www/index.html` בשורה `const GOOGLE_WEB_CLIENT_ID = '';`. בלי זה הכפתור מוסתר.
+3. Project settings ← Your apps ← **Add app** ← Android, ומוסיפים SHA-1:
+   - גרסת ה-APK מ-GitHub: Package name `com.mytasks.app`, SHA-1 `84:FF:70:1C:80:C8:3E:19:92:A6:43:30:65:7C:79:F2:EA:A8:44:87` (המפתח הקבוע `mytasks-debug.keystore`).
+   - גרסת Google Play: Package name `com.mytasks.app.play`, ו-SHA-1 של **App signing key** מ-Play Console ← Test and release ← App signing (גם ה-SHA-1 של Upload key, אם רוצים לבדוק בנייה חתומה בו).
+   אפשר לדלג על הורדת `google-services.json`. השלב הזה יוצר ב-Google Cloud את לקוחות ה-OAuth של אנדרואיד, שבלעדיהם הבורר מחזיר שגיאה.
