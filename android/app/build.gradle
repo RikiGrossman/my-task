@@ -72,6 +72,10 @@ dependencies {
     implementation project(':capacitor-cordova-android-plugins')
     // Google Play in-app updates (Play edition only, see src/play/.../PlayUpdatePlugin.java)
     playImplementation "com.google.android.play:app-update:2.1.0"
+    // Sign in with Google (GoogleSignInPlugin): Android's account picker gives a Google ID token
+    implementation "androidx.credentials:credentials:1.3.0"
+    implementation "androidx.credentials:credentials-play-services-auth:1.3.0"
+    implementation "com.google.android.libraries.identity.googleid:googleid:1.1.1"
 }
 
 apply from: 'capacitor.build.gradle'
