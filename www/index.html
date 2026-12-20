@@ -254,6 +254,15 @@ form { display: flex; gap: 8px; align-items: stretch; }
 .acct-in input { width: 100%; min-height: 48px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: inherit; font-size: 1rem; }
 .acct-msg { color: var(--muted); font-size: .9rem; min-height: 1.2em; }
 .acct-msg.err { color: var(--late); }
+.terms { z-index: 40; }
+.terms-in { max-height: calc(100vh - 32px); overflow-y: auto; }
+.terms-in h2 { margin: 0; }
+.terms-in h3 { margin: 14px 0 0; font-size: 1.05rem; }
+.terms-in p, .terms-in li { margin: 4px 0; font-size: .92rem; line-height: 1.6; }
+.terms-in ul { margin: 4px 0; padding-inline-start: 20px; }
+.acct-consent { display: flex; gap: 8px; align-items: flex-start; font-size: .88rem; }
+.acct-consent input { width: 20px; min-height: 20px; flex: none; margin-top: 2px; }
+.link-btn { background: none; border: 0; padding: 0; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
 .acct-privacy { display: block; text-align: center; font-size: .85rem; color: var(--muted); margin-top: .25rem; }
 </style>
 
@@ -312,6 +321,41 @@ form { display: flex; gap: 8px; align-items: stretch; }
   </div>
 </div>
 <div class="acct" id="acct" hidden dir="rtl" lang="he"></div>
+<div class="acct terms" id="terms" hidden dir="rtl" lang="he"><div class="acct-in terms-in" role="dialog" aria-modal="true" aria-label="תנאי שימוש ומדיניות פרטיות"><h2>תנאי שימוש ומדיניות פרטיות</h2><p class="acct-msg">עודכן: 20 בדצמבר 2026</p>
+<h2>תנאי שימוש</h2>
+<h3>1. הסכמה לתנאים</h3>
+<p>השימוש באפליקציית היום שלי (להלן: &quot;האפליקציה&quot;) כפוף לתנאי שימוש אלה ולמדיניות הפרטיות שבהמשך. אם אינך מסכימ/ה להם, אין להשתמש באפליקציה.</p>
+<p>היום שלי היא אפליקציה לניהול משימות ויעדים יומיים. אפשר להשתמש בה בלי חשבון, ואפשר ליצור חשבון (לא חובה) כדי לגבות ולסנכרן את הנתונים בין מכשירים.</p>
+<h3>2. האפליקציה ניתנת כמות שהיא</h3>
+<p>האפליקציה ניתנת לשימוש &quot;כמות שהיא&quot; (AS IS) ו&quot;כפי שהיא זמינה&quot;, ללא כל אחריות, מפורשת או משתמעת, לרבות אחריות לדיוק, לשלמות, להתאמה למטרה מסוימת או לפעולה ללא תקלות או שגיאות.</p>
+<h3>3. אחריות המשתמש/ת לתוכן ולנתונים</h3>
+<p>המשתמש/ת אחראי/ת באופן בלעדי לכל תוכן ונתון שהוא/היא מזין/ה, שומר/ת או משתף/ת באפליקציה, ולכך שיש לו/ה הזכות להשתמש בהם.</p>
+<p>המשימות, היעדים, התזכורות והטקסטים שאת/ה מזין/ה, וכן משימות שנכנסות אליך דרך תיבת הדואר, הם באחריותך. אין להזין תוכן שפוגע בזכויות של אחרים או מפר את החוק.</p>
+<p>באחריות המשתמש/ת לשמור על סודיות פרטי הגישה שלו/ה ולגבות נתונים שחשובים לו/ה.</p>
+<h3>4. הגבלת אחריות</h3>
+<p>מפתחת האפליקציה (להלן: &quot;המפתחת&quot;) לא תישא באחריות לכל נזק, ישיר או עקיף, כספי או אחר, לרבות אובדן נתונים, אובדן רווח או הפסד הנובע מהשימוש באפליקציה או מחוסר היכולת להשתמש בה, בכפוף לדין החל.</p>
+<p>אין באמור כדי לפגוע בזכויות שאינן ניתנות להגבלה על פי דין.</p>
+<h3>5. זמינות השירות</h3>
+<p>המפתחת אינה מתחייבת לזמינות רציפה או ללא הפרעות של האפליקציה או של השירותים שמאחוריה, ולא לכך שהם יהיו נקיים מתקלות, מהפסקות או מאובדן נתונים. גיבוי וסנכרון לחשבון הם שירות נוסף ואינם תחליף לגיבוי עצמאי. תזכורות והתראות תלויות בהגדרות המכשיר ובמערכת ההפעלה, ואין התחייבות שיגיעו בכל מקרה ובזמן, ולכן אין להסתמך עליהן למשימות קריטיות.</p>
+<h3>6. שינוי והפסקת השירות</h3>
+<p>המפתחת רשאית בכל עת, לפי שיקול דעתה, לשנות את האפליקציה או את התנאים שלה, להוסיף או להסיר יכולות, או להפסיק את השירות כולו או חלקו, עם הודעה מראש או בלעדיה.</p>
+<h3>7. דין חל</h3>
+<p>על תנאים אלה ועל השימוש באפליקציה יחול דין מדינת ישראל בלבד. הסמכות הבלעדית לדון בכל מחלוקת תהיה לבתי המשפט המוסמכים בישראל.</p>
+<h2>מדיניות פרטיות</h2>
+<h3>מה נשמר ואיפה</h3>
+<ul><li>במכשיר: המשימות, היעדים, התזכורות וההגדרות נשמרים במכשיר שלך. אפשר להשתמש בכל האפליקציה בלי חשבון, ואז שום דבר מזה לא יוצא מהמכשיר.</li><li>חשבון וסנכרון (לא חובה): אם נוצר חשבון, נשמרים כתובת האימייל והסיסמה (דרך Firebase Authentication של Google), ועותק של המשימות והיעדים (ב-Cloud Firestore של Google). בכניסה עם Google נקלטים האימייל והשם מחשבון Google. המידע עובר בחיבור מוצפן (HTTPS).</li><li>תיבת דואר (לא חובה): אם הופעלה, משימות שנשלחות אליה עם הקוד הפרטי שלך נשמרות זמנית ב-Cloud Firestore עד שהאפליקציה מושכת אותן, ואז הן נמחקות משם.</li><li>הקלטה קולית: הוספת משימה בקול משתמשת בשירות זיהוי הדיבור של מכשיר האנדרואיד. האפליקציה עצמה לא שומרת ולא שולחת הקלטות.</li><li>עדכוני גרסה: האפליקציה בודקת באתר GitHub אם יש גרסה חדשה.</li></ul>
+<h3>מה לא קורה</h3>
+<p>אין באפליקציה פרסומות, כלי מעקב או אנליטיקה. המידע שלך לא נמכר ולא מועבר לגורמים אחרים, מלבד נותני השירות שצוינו לעיל לצורך הפעלת האפליקציה, או אם נידרש לכך על פי דין.</p>
+<h3>ילדים</h3>
+<p>האפליקציה אינה מיועדת לילדים מתחת לגיל 13.</p>
+<h3>מחיקת נתונים</h3>
+<p>אפשר למחוק את החשבון בכל זמן מתוך האפליקציה: חשבון ← מחיקת החשבון. החשבון וכל מה ששמור בו בענן נמחקים. המידע שבמכשיר נשאר עד שתמחקי את האפליקציה או את נתוניה.</p>
+<p>אפשר גם לפנות במייל אל support.baktanaenglish@gmail.com ולבקש מחיקה של הנתונים שנשמרו עליך. הבקשה תטופל בהקדם האפשרי.</p>
+<h3>שינויים במדיניות</h3>
+<p>ייתכנו עדכונים במסמך זה. הגרסה העדכנית תופיע באפליקציה, עם תאריך העדכון.</p>
+<h3>יצירת קשר</h3>
+<p>support.baktanaenglish@gmail.com</p>
+<button class="btn pri" id="termsOk" type="button">קראתי ואני מאשרת</button><button class="btn" id="termsClose" type="button">סגירה</button></div></div>
 <div class="ci" id="ci" hidden dir="rtl"></div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden dir="rtl"><span id="toastMsg"></span><button type="button" id="toastBtn">אישור</button></div>
 
@@ -606,7 +650,6 @@ async function cloudSync(first) {
   } catch (e) { syncMsg = e.message === 'AUTH' ? 'צריך להתחבר מחדש.' : 'אין חיבור לענן כרגע. הנתונים נשמרים במכשיר ויסונכרנו אחר כך.'; }
   acctRender();
 }
-const PRIVACY_URL = 'https://docs.google.com/document/d/e/2PACX-1vSdw1Nqrr47EjNLTyIFvrM5bu75Xvg2TrjbhnkN0yiB_wKDcZZX_vEBKjmGAXSsxwuKStx591vWZBdF/pub';
 function acctRender() {
   const el = $('acct'); if (el.hidden) return;
   const msg = (t, err) => '<div class="acct-msg' + (err ? ' err' : '') + '" id="acctMsg" role="status">' + esc(t || '') + '</div>';
@@ -624,20 +667,23 @@ function acctRender() {
     const reg = acctRender.reg;
     h = '<h2>' + (reg ? 'יצירת חשבון' : 'התחברות') + '</h2><p style="margin:0">הנתונים יישמרו בחשבון, גם אם תתקיני מחדש או תיכנסי ממכשיר אחר.</p>' +
       '<input id="aEmail" type="email" dir="ltr" autocomplete="email" placeholder="אימייל" aria-label="אימייל">' +
-      '<input id="aPass" type="password" dir="ltr" autocomplete="' + (reg ? 'new-password' : 'current-password') + '" placeholder="סיסמה (לפחות 6 תווים)" aria-label="סיסמה">' + msg(syncMsg, true) +
+      '<input id="aPass" type="password" dir="ltr" autocomplete="' + (reg ? 'new-password' : 'current-password') + '" placeholder="סיסמה (לפחות 6 תווים)" aria-label="סיסמה">' +
+      '<label class="acct-consent"><input id="aTerms" type="checkbox"><span>קראתי ואני מאשרת את <button class="link-btn" type="button" data-a="terms">תנאי השימוש ומדיניות הפרטיות</button> (נדרש ליצירת חשבון ולכניסה עם Google)</span></label>' + msg(syncMsg, true) +
       '<button class="btn pri" data-a="' + (reg ? 'reg' : 'in') + '">' + (reg ? 'יצירת חשבון' : 'התחברות') + '</button>' +
       (googleReady() ? '<button class="btn" data-a="google">המשך עם Google</button>' : '') +
       '<button class="btn" data-a="toggle">' + (reg ? 'יש לי כבר חשבון' : 'חשבון חדש') + '</button>' +
       (reg ? '' : '<button class="btn" data-a="reset">שכחתי סיסמה</button>') + '<button class="btn" data-a="close">סגירה</button>';
   }
-  const keep = el.querySelector('#aEmail') ? [$('aEmail').value, $('aPass').value] : null;
-  el.innerHTML = '<div class="acct-in" role="dialog" aria-modal="true">' + h + '<a class="acct-privacy" href="' + PRIVACY_URL + '" target="_blank" rel="noopener">מדיניות פרטיות</a></div>';
-  if (keep && $('aEmail')) { $('aEmail').value = keep[0]; $('aPass').value = keep[1]; }
+  const keep = el.querySelector('#aEmail') ? [$('aEmail').value, $('aPass').value, $('aTerms').checked] : null;
+  el.innerHTML = '<div class="acct-in" role="dialog" aria-modal="true">' + h + '<button class="link-btn acct-privacy" type="button" data-a="terms">תנאי שימוש ומדיניות פרטיות</button></div>';
+  if (keep && $('aEmail')) { $('aEmail').value = keep[0]; $('aPass').value = keep[1]; $('aTerms').checked = keep[2]; }
 }
 function acctOpen() { syncMsg = ''; acctRender.del = false; $('acct').hidden = false; acctRender(); }
 async function acctAct(a) {
   const err = (t) => { syncMsg = t; acctRender(); };
   if (a === 'close') { $('acct').hidden = true; return; }
+  if (a === 'terms') return termsOpen(false);
+  if ((a === 'reg' || a === 'google') && !($('aTerms') && $('aTerms').checked)) return err('כדי להמשיך צריך לאשר את תנאי השימוש ומדיניות הפרטיות.');
   if (a === 'toggle') { acctRender.reg = !acctRender.reg; syncMsg = ''; return acctRender(); }
   if (a === 'out') { clearTimeout(pushTimer); if (meta.local > (meta.synced || 0)) await cloudPush(); acct = null; saveAcct(); meta = {}; saveMeta(); $('acct').hidden = true; toast('התנתקת. הנתונים נשארו במכשיר הזה.'); return; }
   if (a === 'sync') { syncMsg = 'מסנכרנת...'; acctRender(); await cloudSync(false); return; }
@@ -687,6 +733,13 @@ async function acctAct(a) {
     } catch (e) { err(authErr(e.message)); }
   }
 }
+/* terms of use + privacy policy: opened from the account window, and shown once on the first launch */
+const TKEY = 'my-terms-v1';
+function termsOpen(first) { $('termsOk').hidden = !first; $('termsClose').hidden = first; $('terms').dataset.first = first ? '1' : ''; $('terms').hidden = false; $('terms').querySelector('.terms-in').scrollTop = 0; }
+$('termsOk').addEventListener('click', () => { try { localStorage.setItem(TKEY, '1'); } catch (e) {} $('terms').hidden = true; });
+$('termsClose').addEventListener('click', () => { $('terms').hidden = true; });
+$('terms').addEventListener('click', (e) => { if (e.target === $('terms') && !$('terms').dataset.first) $('terms').hidden = true; });
+{ let seen = false; try { seen = localStorage.getItem(TKEY) === '1'; } catch (e) {} if (!seen) termsOpen(true); }
 $('acctBtn').addEventListener('click', acctOpen);
 $('acct').addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (b) acctAct(b.dataset.a); else if (e.target === $('acct')) $('acct').hidden = true; });
 acctLabel();
