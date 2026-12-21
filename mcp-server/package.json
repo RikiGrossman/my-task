@@ -4,10 +4,13 @@
   "private": true,
   "description": "Remote MCP server (Streamable HTTP + OAuth 2.1) for the \"היום שלי\" app, as a Firebase Cloud Function",
   "main": "index.js",
-  "engines": { "node": "22" },
+  "engines": {
+    "node": "22"
+  },
   "scripts": {
     "test": "node --test test/e2e.test.js",
-    "deploy": "firebase deploy --only functions:mcp"
+    "deploy": "firebase deploy --only functions:mcp",
+    "start": "node server.js"
   },
   "dependencies": {
     "firebase-admin": "^13.0.0",
