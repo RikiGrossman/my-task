@@ -1,0 +1,16 @@
+{
+  "name": "myday-mcp",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Remote MCP server (Streamable HTTP + OAuth 2.1) for the \"היום שלי\" app, as a Firebase Cloud Function",
+  "main": "index.js",
+  "engines": { "node": "22" },
+  "scripts": {
+    "test": "node --test test/e2e.test.js",
+    "deploy": "firebase deploy --only functions:mcp"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.0.0",
+    "firebase-functions": "^6.0.0"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "functions": [
+    {
+      "source": "mcp-server",
+      "codebase": "myday-mcp",
+      "ignore": ["node_modules", ".git", "test", "*.md"]
+    }
+  ]
+}
