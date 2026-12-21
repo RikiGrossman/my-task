@@ -46,7 +46,7 @@ function createOAuth({ firebase, config, now, secret }) {
     if (!client.redirect_uris.includes(q.redirect_uri)) return { error: 'כתובת החזרה לא תואמת להרשמה של הלקוח.' };
     if (q.response_type !== 'code') return { error: 'response_type חייב להיות code.' };
     if (!q.code_challenge || q.code_challenge_method !== 'S256') return { error: 'חסר PKCE (code_challenge עם S256).' };
-    return { client, p: { client_id: q.client_id, redirect_uri: q.redirect_uri, code_challenge: q.code_challenge, state: q.state || '', scope: q.scope || '' } };
+    return { client, p: { response_type: 'code', client_id: q.client_id, redirect_uri: q.redirect_uri, code_challenge: q.code_challenge, code_challenge_method: 'S256', state: q.state || '', scope: q.scope || '' } };
   }
 
   function loginPage(base, client, p, message) {

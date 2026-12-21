@@ -60,11 +60,15 @@ test('OAuth: register, authorize (PKCE), token, refresh', async () => {
   const verifier = crypto.randomBytes(32).toString('base64url'), challenge = crypto.createHash('sha256').update(verifier).digest('base64url');
   const q = new URLSearchParams({ response_type: 'code', client_id, redirect_uri: REDIRECT, code_challenge: challenge, code_challenge_method: 'S256', state: 'st8', scope: 'myday' });
   const page = await srv.call('/authorize?' + q);
-  assert.equal(page.status, 200); assert.match(await page.text(), /התחברות/);
+  assert.equal(page.status, 200);
+  const html = await page.text(); assert.match(html, /התחברות/);
+  // the login form must carry every parameter /authorize re-checks on POST (regression: response_type was dropped)
+  const hidden = Object.fromEntries([...html.matchAll(/<input type="hidden" name="([^"]+)" value="([^"]*)">/g)].map((m) => [m[1], m[2]]));
+  assert.equal(hidden.response_type, 'code'); assert.equal(hidden.code_challenge_method, 'S256');
   const evil = await srv.call('/authorize?' + new URLSearchParams({ response_type: 'code', client_id, redirect_uri: 'https://evil.example/cb', code_challenge: challenge, code_challenge_method: 'S256' }));
   assert.equal(evil.status, 400);
 
-  const form = (email, password) => new URLSearchParams({ client_id, redirect_uri: REDIRECT, response_type: 'code', code_challenge: challenge, state: 'st8', code_challenge_method: 'S256', email, password });
+  const form = (email, password) => new URLSearchParams({ ...hidden, email, password });
   const wrong = await srv.call('/authorize', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: form('riki@example.com', 'nope').toString() });
   assert.equal(wrong.status, 200); assert.match(await wrong.text(), /אימייל או סיסמה שגויים/);
   const ok = await srv.call('/authorize', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: form('riki@example.com', 'pw123456').toString() });
