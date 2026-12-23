@@ -162,7 +162,7 @@ form { display: flex; gap: 8px; align-items: stretch; }
 @media (prefers-reduced-motion: reduce) { .mic.live { animation: none; } }
 
 .toast {
-  position: fixed; inset-inline: 16px; bottom: calc(130px + var(--sab)); z-index: 8; max-width: 608px; margin: 0 auto;
+  position: fixed; inset-inline: 16px; bottom: calc(130px + var(--sab)); z-index: 25; max-width: 608px; margin: 0 auto;
   background: var(--ink); color: var(--bg); border-radius: 12px; padding: 12px 14px; display: flex; gap: 10px; align-items: center; justify-content: space-between;
 }
 .toast button { background: none; border: 1px solid currentColor; border-radius: 8px; min-height: 36px; padding: 0 12px; color: inherit; }
@@ -269,6 +269,13 @@ form { display: flex; gap: 8px; align-items: stretch; }
 .ci-btns .no { background: var(--late); border-color: var(--late); color: #fff; }
 .ci .skip { margin-top: 12px; min-height: 48px; background: none; border: none; color: var(--muted); }
 
+.eve { overflow-y: auto; }
+.eve .ci-in { flex: none; margin: 0 auto; }
+.eve h2.ev { margin: 0; font-size: 1.5rem; }
+.ev-row { display: flex; align-items: center; gap: 8px; justify-content: space-between; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 8px 12px; }
+.ev-row > div:first-child { min-width: 0; overflow-wrap: anywhere; }
+.ev-row .btns { display: flex; gap: 6px; flex: none; }
+.ev-row button { min-height: 44px; min-width: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); font-weight: 700; }
 .acct { position: fixed; inset: 0; z-index: 30; background: rgba(0,0,0,.5); display: flex; align-items: center; justify-content: center; padding: 16px; }
 .acct[hidden] { display: none; }
 .acct-in { background: var(--bg); border-radius: 18px; padding: 20px; width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: 12px; }
@@ -379,6 +386,7 @@ form { display: flex; gap: 8px; align-items: stretch; }
 <p>support.baktanaenglish@gmail.com</p>
 <button class="btn pri" id="termsOk" type="button">קראתי ואני מאשרת</button><button class="btn" id="termsClose" type="button">סגירה</button></div></div>
 <div class="ci" id="ci" hidden dir="rtl"></div>
+<div class="ci eve" id="eve" hidden dir="rtl" role="dialog" aria-modal="true" aria-label="סיכום ערב"></div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden dir="rtl"><span id="toastMsg"></span><button type="button" id="toastBtn">אישור</button></div>
 
 <script>
@@ -538,10 +546,13 @@ async function scheduleReminders() {
         const day = addDays(startOfDay(new Date()), i), k = dk(day), at = new Date(day); at.setHours(h, m, 0, 0);
         if (at.getTime() <= now) continue;
         const open = goalsFor(k).filter((g) => status(g, k) === 'pending');
-        if (i === 0 && !open.length) continue;
-        const body = i === 0 ? 'נשארו ' + open.length + ' יעדים לעדכן: ' + open.slice(0, 4).map((g) => g.title).join(', ') + (open.length > 4 ? '...' : '')
-          : 'ערב טוב, בואי נעדכן אם עמדת ביעדים של היום (קלוריות, חלבון ועוד)';
-        list.push({ id: 2147483200 + i, title: 'עדכון יעדים', body, channelId: 'reminders', schedule: { at, allowWhileIdle: true } });
+        const left = i === 0 ? eveTasks(k).length : 0;
+        if (i === 0 && !open.length && !left) continue;
+        const parts = [];
+        if (left) parts.push(left === 1 ? 'משימה אחת לא נעשתה' : left + ' משימות לא נעשו');
+        if (open.length) parts.push('יעדים לעדכון: ' + open.slice(0, 4).map((g) => g.title).join(', ') + (open.length > 4 ? '...' : ''));
+        const body = i === 0 ? parts.join(' · ') : 'ערב טוב! מה נעשה היום, ומה עובר למחר?';
+        list.push({ id: 2147483200 + i, title: 'סיכום ערב', body, channelId: 'reminders', schedule: { at, allowWhileIdle: true }, extra: { eve: k } });
       }
     }
     let exact = true;
@@ -558,6 +569,10 @@ async function setupNotifications() {
     if (st.display === 'prompt' || st.display === 'prompt-with-rationale') await LN.requestPermissions();
   } catch (e) {}
   bellState();
+}
+/* tapping the evening notification opens the summary */
+if (NATIVE && P.LocalNotifications && P.LocalNotifications.addListener) {
+  try { P.LocalNotifications.addListener('localNotificationActionPerformed', (a) => { const id = a && a.notification && a.notification.id; if (id >= 2147483200 && id < 2147483300) setTimeout(openEve, 300); }); } catch (e) {}
 }
 async function handleLaunch() {
   if (!NATIVE) return;
@@ -964,6 +979,8 @@ function renderToday(todayK) {
   h += '<section class="section"><h2>יעדים · ' + gs.length + '</h2><div class="list">' +
     (gs.length ? gs.map((g) => goalCard(g, viewDay)).join('') : '<div class="empty" style="padding:20px 12px">אין יעדים ליום הזה. אפשר להוסיף בלשונית "יעדים".</div>') + '</div></section>';
 
+  const evening = isToday && Date.now() >= eveTime().getTime();
+  if (evening && (eveTasks(todayK).length || gs.length > answered)) h += '<div class="banner"><span>ערב טוב! נסכם את היום?</span><button data-act="eve">סיכום ערב</button></div>';
   const day = tasks.filter((t) => t.due && dk(t.due) === viewDay).sort((a, b) => (a.done - b.done) || (a.due - b.due));
   let late = [], none = [];
   if (isToday) {
@@ -975,6 +992,7 @@ function renderToday(todayK) {
   h += '<section class="section"><h2>משימות ליום הזה · ' + day.length + '</h2><div class="list">' +
     (day.length ? day.map((t) => row(t, 'day')).join('') : '<div class="empty" style="padding:20px 12px">אין משימות ליום הזה. הוסיפי בשורה שלמטה.</div>') + '</div></section>';
   h += sec('none', 'בלי תאריך', none);
+  if (isToday && !evening) h += '<button class="btn" style="width:100%;margin-top:18px" data-act="eve">סיכום היום</button>';
   return h;
 }
 
@@ -1054,8 +1072,8 @@ function renderGoals() {
   let h = '<div class="form-card" style="margin-top:6px"><div class="row" style="align-items:center;justify-content:space-between"><div><b>תזכורת בוקר</b><div class="g-sub">התראה יומית שמזמינה לעבור על היעדים (באפליקציה)</div></div>' +
     '<input type="checkbox" id="setOn" style="width:28px;min-height:28px;flex:none"' + (G.set.on ? ' checked' : '') + ' aria-label="תזכורת בוקר"></div>' +
     '<div><label for="setTime">שעה</label><input type="time" id="setTime" value="' + esc(G.set.time) + '"></div>' +
-    '<div class="row" style="align-items:center;justify-content:space-between"><div><b>תזכורת ערב</b><div class="g-sub">לעדכן אם עמדת ביעדים (קלוריות, חלבון...). מציינת איזה יעדים נשארו, ולא מופיעה אם כבר ענית על הכל</div></div>' +
-    '<input type="checkbox" id="setEveOn" style="width:28px;min-height:28px;flex:none"' + (G.set.eveOn ? ' checked' : '') + ' aria-label="תזכורת ערב"></div>' +
+    '<div class="row" style="align-items:center;justify-content:space-between"><div><b>סיכום ערב</b><div class="g-sub">התראה עם המשימות שלא נעשו והיעדים שנשארו לעדכן. לחיצה עליה פותחת את הסיכום. לא מופיעה אם לא נשאר כלום</div></div>' +
+    '<input type="checkbox" id="setEveOn" style="width:28px;min-height:28px;flex:none"' + (G.set.eveOn ? ' checked' : '') + ' aria-label="סיכום ערב"></div>' +
     '<div><label for="setEveTime">שעה</label><input type="time" id="setEveTime" value="' + esc(G.set.eveTime) + '"></div></div>';
   h += inboxCard();
   h += '<section class="section"><h2>היעדים שלי · ' + G.goals.length + '</h2><div class="list">' + G.goals.map((g) =>
@@ -1095,6 +1113,7 @@ $('sections').addEventListener('click', (e) => {
   if (a === 'mo') { monthOff = Math.min(0, monthOff + +b.dataset.n); mSel = null; return render(); }
   if (a === 'mday') { mSel = { g: gid, k: b.dataset.k }; return render(); }
   if (a === 'checkin') return startCheckin();
+  if (a === 'eve') return openEve();
   if (a === 'ibon') { G.set.inbox = randCode(); saveGoals(); return render(); }
   if (a === 'iboff') { delete G.set.inbox; saveGoals(); return render(); }
   if (a === 'ibcopy') return copyText(G.set.inbox, 'הקוד הועתק.');
@@ -1184,6 +1203,49 @@ $('sections').addEventListener('submit', (e) => {
   const again = document.getElementById('sub-' + t.id); if (again) again.focus();
 });
 
+/* ---------- evening summary: what was not done, and moving it to tomorrow ---------- */
+/* open tasks of that day and before it (tasks without a date are left alone) */
+function eveTasks(k) { return tasks.filter((t) => !t.done && t.due && dk(t.due) <= k).sort((a, b) => a.due - b.due); }
+function eveTime() { const m = /^(\d{1,2}):(\d{2})$/.exec(G.set.eveTime || ''); const d = new Date(); d.setHours(m ? +m[1] : 20, m ? +m[2] : 0, 0, 0); return d; }
+function toTomorrow(list) {
+  const t1 = addDays(startOfDay(new Date()), 1);
+  const before = list.map((t) => ({ id: t.id, due: t.due, notified: t.notified }));
+  list.forEach((t) => { const o = new Date(t.due), n = new Date(t1); n.setHours(o.getHours(), o.getMinutes(), 0, 0); t.due = n.getTime(); t.notified = false; });
+  save(); render();
+  toast(list.length === 1 ? 'המשימה עברה למחר.' : list.length + ' משימות עברו למחר.', false, { label: 'ביטול', run: () => {
+    before.forEach((b) => { const t = tasks.find((x) => x.id === b.id); if (t) { t.due = b.due; t.notified = b.notified; } });
+    save(); render(); if (!$('eve').hidden) renderEve();
+  } });
+}
+function renderEve() {
+  const k = dk(new Date()), open = eveTasks(k), gs = goalsFor(k);
+  const pend = gs.filter((g) => status(g, k) === 'pending'), no = gs.filter((g) => status(g, k) === 'no'), ok = gs.filter((g) => status(g, k) === 'ok');
+  const done = tasks.filter((t) => t.done && doneKey(t) === k);
+  const list = (title, rows) => rows.length ? '<section class="section"><h2>' + title + ' · ' + rows.length + '</h2><div class="list">' + rows.join('') + '</div></section>' : '';
+  let h = '<div class="ci-in"><div class="ci-top"><span>' + esc(dayLabel(k)) + '</span><button class="btn" data-e="close">סגירה</button></div>' +
+    '<h2 class="ev">סיכום ערב</h2><div class="g-sub">' + (done.length === 1 ? 'משימה אחת נעשתה' : done.length + ' משימות נעשו') + (gs.length ? ' · עמדת ב־' + ok.length + ' מתוך ' + gs.length + ' יעדים' : '') + '</div>';
+  h += list('משימות שלא נעשו', open.map((t) => '<div class="ev-row"><div><div class="title">' + esc(t.title) + '</div>' + (dk(t.due) < k ? '<div class="g-sub" style="color:var(--late)">' + esc(dayLabel(dk(t.due))) + '</div>' : '') + '</div>' +
+    '<div class="btns"><button data-e="done" data-id="' + t.id + '" aria-label="סימון כבוצע: ' + esc(t.title) + '">✓</button><button data-e="move" data-id="' + t.id + '">למחר</button></div></div>'));
+  if (open.length > 1) h += '<button class="btn pri" style="width:100%;margin-top:10px" data-e="all">להעביר את כל ' + open.length + ' המשימות למחר</button>';
+  h += list('יעדים שמחכים לתשובה', pend.map((g) => '<div class="ev-row"><div><div class="title">' + esc(g.title) + '</div><div class="g-sub">' + esc(targetText(g)) + '</div></div></div>'));
+  if (pend.length) h += '<button class="btn" style="width:100%;margin-top:10px" data-e="goals">לעדכן את היעדים</button>';
+  h += list('יעדים שלא הושגו היום', no.map((g) => '<div class="ev-row"><div><div class="title">' + esc(g.title) + '</div><div class="g-sub">' + esc([targetText(g), freqText(g, k)].filter(Boolean).join(' · ')) + '</div></div></div>'));
+  if (!open.length && !pend.length && !no.length) h += '<div class="empty"><strong>הכל נעשה 🎉</strong>לילה טוב.</div>';
+  $('eve').innerHTML = h + '</div>';
+}
+function openEve() { if (ci) closeCi(); renderEve(); $('eve').hidden = false; $('eve').scrollTop = 0; }
+function closeEve() { $('eve').hidden = true; render(); }
+$('eve').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-e]'); if (!b) return;
+  const a = b.dataset.e, t = tasks.find((x) => x.id === +b.dataset.id);
+  if (a === 'close') return closeEve();
+  if (a === 'goals') { viewDay = dk(new Date()); $('eve').hidden = true; return startCheckin(); }
+  if (a === 'done' && t) { t.done = true; t.doneAt = Date.now(); save(); render(); }
+  if (a === 'move' && t) toTomorrow([t]);
+  if (a === 'all') toTomorrow(eveTasks(dk(new Date())));
+  renderEve();
+});
+
 /* ---------- morning check-in: one question at a time ---------- */
 let ci = null;
 function startCheckin() {
@@ -1212,12 +1274,13 @@ function closeCi() { $('ci').hidden = true; ci = null; render(); }
 
 function splitItems(s) { return s.split(/[,،\n]+/).map((x) => x.trim()).filter(Boolean); }
 
-let toastTimer;
-function toast(msg, persist) {
+let toastTimer, toastRun = null;
+function toast(msg, persist, action) {
   $('toastMsg').textContent = msg; $('toast').hidden = false;
-  clearTimeout(toastTimer); if (!persist) toastTimer = setTimeout(() => ($('toast').hidden = true), 3500);
+  toastRun = action ? action.run : null; $('toastBtn').textContent = action ? action.label : 'אישור';
+  clearTimeout(toastTimer); if (!persist) toastTimer = setTimeout(() => ($('toast').hidden = true), action ? 6000 : 3500);
 }
-$('toastBtn').addEventListener('click', () => ($('toast').hidden = true));
+$('toastBtn').addEventListener('click', () => { $('toast').hidden = true; const run = toastRun; toastRun = null; if (run) run(); });
 
 /* adding: a task for the day on screen, or something already done */
 function addFromText(raw, doneNow) {
