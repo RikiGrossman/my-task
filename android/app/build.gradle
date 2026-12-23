@@ -1,5 +1,10 @@
 apply plugin: 'com.android.application'
 
+// Google Play upload key: never kept in the repo. Given as Gradle properties (~/.gradle/gradle.properties)
+// or environment variables (CI secrets). Without them the Play bundle is built unsigned. See store/SIGNING.md.
+def upload = { name -> providers.gradleProperty(name).orElse(providers.environmentVariable(name)).orNull }
+def uploadStoreFile = upload('PLAY_UPLOAD_STORE_FILE')
+
 android {
     namespace = "com.mytasks.app"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -24,6 +29,14 @@ android {
             keyAlias 'androiddebugkey'
             keyPassword 'android'
         }
+        if (uploadStoreFile) {
+            upload {
+                storeFile file(uploadStoreFile)
+                storePassword upload('PLAY_UPLOAD_STORE_PASSWORD')
+                keyAlias upload('PLAY_UPLOAD_KEY_ALIAS')
+                keyPassword upload('PLAY_UPLOAD_KEY_PASSWORD')
+            }
+        }
     }
     buildFeatures {
         buildConfig true
@@ -41,6 +54,8 @@ android {
             dimension "store"
             applicationIdSuffix ".play"
             buildConfigField "boolean", "PLAY_STORE", "true"
+            // used by playRelease only: playDebug keeps the debug key (the build type wins)
+            if (uploadStoreFile) signingConfig signingConfigs.upload
         }
     }
     buildTypes {

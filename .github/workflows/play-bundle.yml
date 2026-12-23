@@ -1,8 +1,10 @@
 name: Play bundle
 
-# Builds the Google Play edition (com.mytasks.app.play) as an unsigned .aab on the "play-latest"
-# pre-release on every update of main. It is signed with the Play upload key before it goes to
-# the internal testing track.
+# Builds the Google Play edition (com.mytasks.app.play) as an .aab. On main it is published on the
+# "play-latest" pre-release: signed when the upload key is in the repository secrets
+# (PLAY_UPLOAD_KEYSTORE_BASE64, PLAY_UPLOAD_STORE_PASSWORD, PLAY_UPLOAD_KEY_ALIAS,
+# PLAY_UPLOAD_KEY_PASSWORD, see store/SIGNING.md), unsigned otherwise.
+# Elsewhere (pull request, manual run on a branch) nothing is published.
 on:
   push:
     branches: [main]
@@ -10,6 +12,11 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      test_signing:
+        description: "Sign with a throwaway key, to check the signing setup (not on main)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -35,22 +42,66 @@ jobs:
           cache: gradle
       - run: npm ci
       - run: npx cap sync android
+      # The key only exists as a file outside the checkout, for the length of this job.
+      - name: Upload key (main only)
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.PLAY_UPLOAD_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.PLAY_UPLOAD_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.PLAY_UPLOAD_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.PLAY_UPLOAD_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then echo "No upload key in secrets: building unsigned."; exit 0; fi
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          {
+            echo "PLAY_UPLOAD_STORE_FILE=$RUNNER_TEMP/upload.jks"
+            echo "PLAY_UPLOAD_STORE_PASSWORD=$STORE_PASSWORD"
+            echo "PLAY_UPLOAD_KEY_ALIAS=$KEY_ALIAS"
+            echo "PLAY_UPLOAD_KEY_PASSWORD=$KEY_PASSWORD"
+          } >> "$GITHUB_ENV"
+      - name: Throwaway key (signing test)
+        if: inputs.test_signing && github.ref != 'refs/heads/main'
+        run: |
+          keytool -genkeypair -keystore "$RUNNER_TEMP/upload.jks" -storepass throwaway -keypass throwaway \
+            -alias upload -keyalg RSA -keysize 2048 -validity 2 -dname "CN=signing test"
+          {
+            echo "PLAY_UPLOAD_STORE_FILE=$RUNNER_TEMP/upload.jks"
+            echo "PLAY_UPLOAD_STORE_PASSWORD=throwaway"
+            echo "PLAY_UPLOAD_KEY_ALIAS=upload"
+            echo "PLAY_UPLOAD_KEY_PASSWORD=throwaway"
+          } >> "$GITHUB_ENV"
       - name: Build bundle
         working-directory: android
         env:
           VERSION_CODE: ${{ github.run_number }}
         run: ./gradlew bundlePlayRelease --no-daemon
+      - name: Name the bundle by whether it is signed
+        run: |
+          src=android/app/build/outputs/bundle/playRelease/app-play-release.aab
+          if jarsigner -verify "$src" | grep -q "jar verified"; then name=MyTasks-play.aab; state=signed
+          else name=MyTasks-play-unsigned.aab; state=unsigned; fi
+          if [ -n "$PLAY_UPLOAD_STORE_FILE" ] && [ "$state" = unsigned ]; then echo "A key was given but the bundle is unsigned."; exit 1; fi
+          cp "$src" "$name"
+          echo "Bundle is $state."
+          echo "AAB=$name" >> "$GITHUB_ENV"
+          echo "STATE=$state" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MyTasks-play
+          path: ${{ env.AAB }}
       - name: Also build the GitHub (sideload) edition on a pull request
         if: github.event_name == 'pull_request'
         working-directory: android
         run: ./gradlew assembleSideloadDebug --no-daemon
-      - name: Publish unsigned bundle
-        if: github.event_name != 'pull_request'
+      - name: Publish bundle
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp android/app/build/outputs/bundle/playRelease/app-play-release.aab MyTasks-play-unsigned.aab
           gh release delete play-latest --yes --cleanup-tag || true
-          gh release create play-latest MyTasks-play-unsigned.aab --prerelease \
+          gh release create play-latest "$AAB" --prerelease \
             --target "$GITHUB_SHA" --title "Play bundle 1.0.${{ github.run_number }}" \
-            --notes "build:${{ github.run_number }} (unsigned, for Google Play)"
+            --notes "build:${{ github.run_number }} ($STATE, for Google Play)"
+      - name: Delete the key file
+        if: always()
+        run: rm -f "$RUNNER_TEMP/upload.jks"
