@@ -278,7 +278,8 @@ form { display: flex; gap: 8px; align-items: stretch; }
 .ev-row button { min-height: 44px; min-width: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); font-weight: 700; }
 .acct { position: fixed; inset: 0; z-index: 30; background: rgba(0,0,0,.5); display: flex; align-items: center; justify-content: center; padding: 16px; }
 .acct[hidden] { display: none; }
-.acct-in { background: var(--bg); border-radius: 18px; padding: 20px; width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: 12px; }
+.acct-in { background: var(--bg); border-radius: 18px; padding: 20px; width: 100%; max-width: 420px; max-height: calc(100vh - 32px); overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+.acct-in > * { flex-shrink: 0; }
 .acct-in h2 { margin: 0; font-size: 1.3rem; }
 .acct-in input { width: 100%; min-height: 48px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: inherit; font-size: 1rem; }
 .acct-msg { color: var(--muted); font-size: .9rem; min-height: 1.2em; }
