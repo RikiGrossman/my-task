@@ -964,6 +964,7 @@ function hero(frac, centerTxt, title, sub, full) {
 function renderToday(todayK) {
   const gs = goalsFor(viewDay), answered = gs.filter((g) => status(g, viewDay) !== 'pending').length;
   const isToday = viewDay === todayK;
+  const evening = isToday && Date.now() >= eveTime().getTime();
   let h = '<div class="daynav"><button data-act="day" data-n="-1" aria-label="היום הקודם">›</button>' +
     '<div class="dl">' + esc(dayLabel(viewDay)) + '</div>' +
     (isToday ? '' : '<button class="tdy" data-act="gotoday">להיום</button>') +
@@ -974,13 +975,12 @@ function renderToday(todayK) {
     h += hero(answered / gs.length, answered + '/' + gs.length,
       all ? (okn === gs.length ? 'יום מושלם!' : 'כל היעדים מולאו') : answered + ' מתוך ' + gs.length + ' יעדים נענו',
       all ? 'עמדת ב־' + okn + ' מתוך ' + gs.length + ' יעדים' : 'עד עכשיו עמדת ב־' + okn, all);
-    if (pend && viewDay <= todayK) h += '<div class="banner"><span>' + (isToday ? 'בוקר טוב! ' : '') + pend + ' יעדים מחכים לתשובה</span><button data-act="checkin">בואי נעבור</button></div>';
+    if (pend && viewDay <= todayK && !evening) h += '<div class="banner"><span>' + (isToday ? 'בוקר טוב! ' : '') + pend + ' יעדים מחכים לתשובה</span><button data-act="checkin">בואי נעבור</button></div>';
   }
+  if (evening && (eveTasks(todayK).length || gs.length > answered)) h += '<div class="banner"><span>ערב טוב! נסכם את היום?</span><button data-act="eve">סיכום ערב</button></div>';
   h += '<section class="section"><h2>יעדים · ' + gs.length + '</h2><div class="list">' +
     (gs.length ? gs.map((g) => goalCard(g, viewDay)).join('') : '<div class="empty" style="padding:20px 12px">אין יעדים ליום הזה. אפשר להוסיף בלשונית "יעדים".</div>') + '</div></section>';
 
-  const evening = isToday && Date.now() >= eveTime().getTime();
-  if (evening && (eveTasks(todayK).length || gs.length > answered)) h += '<div class="banner"><span>ערב טוב! נסכם את היום?</span><button data-act="eve">סיכום ערב</button></div>';
   const day = tasks.filter((t) => t.due && dk(t.due) === viewDay).sort((a, b) => (a.done - b.done) || (a.due - b.due));
   let late = [], none = [];
   if (isToday) {
