@@ -686,8 +686,16 @@ async function hasWorkoutData() {
     return !!(f.json || f.wUpdated);
   } catch (e) { return null; }
 }
-/* the fields this app owns in the shared document */
-const MY_FIELDS = ['tasks', 'goals', 'updated', 'inbox'];
+/* What this app owns in the shared document. "inbox" is shared: the workout app writes its reports there under
+   w<number> (and counts them as its own data), so only the other entries are ours to delete. */
+async function myFields() {
+  const r = await fetch(docUrl(), { headers: { Authorization: 'Bearer ' + acct.idToken } });
+  if (!r.ok && r.status !== 404) throw new Error('GET ' + r.status);
+  const inbox = r.ok ? (((await r.json()).fields || {}).inbox || {}).mapValue : null;
+  const keys = Object.keys((inbox && inbox.fields) || {}), theirs = keys.filter((k) => /^w\d+$/.test(k));
+  const ours = !theirs.length ? ['inbox'] : keys.filter((k) => !theirs.includes(k)).map((k) => 'inbox.' + (/^[A-Za-z_]\w*$/.test(k) ? k : '`' + k.replace(/[\\`]/g, '\\$&') + '`'));
+  return ['tasks', 'goals', 'updated', ...ours];
+}
 /* first = right after signing in: decide between this device's data and the cloud's */
 async function cloudSync(first) {
   if (!acct || !cloudReady()) return;
@@ -773,7 +781,7 @@ async function acctAct(a) {
       while (syncing) await new Promise((ok) => setTimeout(ok, 100)); // a save still on its way would bring the data back
       if (a === 'delmine') {
         // only our fields; the account and the workout data stay. Signing out, so nothing is uploaded again.
-        const r = await fetch(docUrl() + '?' + MY_FIELDS.map((k) => 'updateMask.fieldPaths=' + k).join('&'), { method: 'PATCH', headers: { Authorization: 'Bearer ' + acct.idToken, 'Content-Type': 'application/json' }, body: '{}' });
+        const r = await fetch(docUrl() + '?' + (await myFields()).map((k) => 'updateMask.fieldPaths=' + encodeURIComponent(k)).join('&'), { method: 'PATCH', headers: { Authorization: 'Bearer ' + acct.idToken, 'Content-Type': 'application/json' }, body: '{}' });
         if (!r.ok) throw new Error('DEL ' + r.status);
         clearTimeout(pushTimer); acct = null; saveAcct(); meta = {}; saveMeta(); acctRender.del = false;
         $('acct').hidden = true; toast('נתוני "היום שלי" נמחקו מהענן, ובוצעה התנתקות. החשבון ונתוני האימונים נשארו.');
