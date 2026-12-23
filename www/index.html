@@ -22,6 +22,8 @@
   --work-bg: #e3e9fb;
   --late: #b3261e;
   --ok: #1e7a4c;
+  --c-ok: #1e7a4c;
+  --c-no: #b3261e;
   --sat: max(env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px));
   --sab: max(env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px));
   --sal: max(env(safe-area-inset-left, 0px), var(--safe-area-inset-left, 0px));
@@ -35,7 +37,7 @@ html { -webkit-text-size-adjust: 100%; }
     --bg: #0f161d; --surface: #18222c; --ink: #e8eef3; --muted: #93a2b0; --line: #2a3745;
     --accent: #a58bff; --accent-ink: #14102b;
     --home: #ff9a7a; --home-bg: #3a2620; --work: #9db3ff; --work-bg: #1f2a4d;
-    --late: #ff8a80; --ok: #6fd6a0;
+    --late: #ff8a80; --ok: #6fd6a0; --c-ok: #199e8a; --c-no: #d95f43;
     color-scheme: dark;
   }
 }
@@ -43,7 +45,7 @@ html { -webkit-text-size-adjust: 100%; }
   --bg: #0f161d; --surface: #18222c; --ink: #e8eef3; --muted: #93a2b0; --line: #2a3745;
   --accent: #a58bff; --accent-ink: #14102b;
   --home: #ff9a7a; --home-bg: #3a2620; --work: #9db3ff; --work-bg: #1f2a4d;
-  --late: #ff8a80; --ok: #6fd6a0;
+  --late: #ff8a80; --ok: #6fd6a0; --c-ok: #199e8a; --c-no: #d95f43;
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
@@ -211,6 +213,26 @@ form { display: flex; gap: 8px; align-items: stretch; }
 .wk .c.no i { background: var(--late); border-color: var(--late); color: #fff; }
 .wk .c.off i { opacity: .35; }
 .wk .c.cur { color: var(--ink); font-weight: 700; }
+.seg { display: flex; gap: 4px; margin-top: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 4px; }
+.seg button { flex: 1; min-height: 44px; border: none; border-radius: 9px; background: none; font-weight: 700; }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+.mchart { display: block; width: 100%; height: auto; margin-top: 8px; touch-action: pan-y; }
+.mchart .ok { fill: var(--c-ok); } .mchart .no { fill: var(--c-no); } .mchart .nil { fill: var(--line); }
+.mchart .base { stroke: var(--line); stroke-width: 1; } .mchart .tgt { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 4 3; }
+.mchart .sel { fill: var(--ink); opacity: .09; } .mchart .hit { fill: transparent; cursor: pointer; }
+.mchart text { fill: var(--muted); font-size: 10px; font-family: var(--font); }
+.mchart .tl { paint-order: stroke; stroke: var(--surface); stroke-width: 3px; }
+.mread { font-size: .85rem; min-height: 1.45em; margin-top: 4px; font-variant-numeric: tabular-nums; }
+.mlegend { display: flex; flex-wrap: wrap; gap: 12px; font-size: .8rem; color: var(--muted); margin-top: 8px; }
+.mlegend i { display: inline-block; width: 10px; border-radius: 2px; margin-inline-end: 5px; vertical-align: baseline; }
+.trend { display: flex; gap: 6px; margin-top: 10px; align-items: flex-end; }
+.trend div { flex: 1; text-align: center; font-size: .72rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.trend b { display: block; font-weight: 700; color: var(--ink); }
+.trend span { display: flex; align-items: flex-end; justify-content: center; height: 36px; border-bottom: 1px solid var(--line); }
+.trend i { display: block; width: 16px; border-radius: 4px 4px 0 0; background: var(--accent); }
+.mtable summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-size: .85rem; color: var(--muted); }
+.mtable table { width: 100%; border-collapse: collapse; font-size: .85rem; }
+.mtable td { padding: 3px 0; border-bottom: 1px solid var(--line); }
 .done-day { margin-top: 14px; }
 .done-day h3 { margin: 0 0 6px; font-size: .85rem; color: var(--muted); }
 .done-item { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-bottom: 6px; display: flex; gap: 8px; align-items: center; }
@@ -458,6 +480,7 @@ const fromDK = (k) => { const [y, m, d] = k.split('-').map(Number); return new D
 const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>';
 
 let view = 'today', viewDay = dk(new Date()), weekOff = 0, gdraft = null, openId = null;
+let statsMode = 'week', monthOff = 0, mSel = null; const mOpen = new Set();
 let tasks = load();
 let G = loadGoals();
 
@@ -794,6 +817,97 @@ function streak(g) {
 }
 function goalsFor(k) { return G.goals.filter((g) => scheduled(g, k)); }
 
+/* ---------- monthly trends ---------- */
+const MONTHS = ['ינואר','פברואר','מרץ','אפריל','מאי','יוני','יולי','אוגוסט','ספטמבר','אוקטובר','נובמבר','דצמבר'];
+/* first day of the month `off` months from now */
+function monthStart(off) { const d = startOfDay(new Date()); return new Date(d.getFullYear(), d.getMonth() + off, 1); }
+function monthKeys(first) {
+  const n = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+  return Array.from({ length: n }, (_, i) => dk(new Date(first.getFullYear(), first.getMonth(), i + 1)));
+}
+/* How much of the goal was met in a month. Daily / weekday goals: met days out of scheduled days up to today
+   (today counts only once answered). "N times a week" goals: weeks that start in the month, up to N each
+   (the running week counts only once its target is reached). rate is null when there is nothing to count. */
+function monthStats(g, first, todayK) {
+  let have = 0, need = 0;
+  for (const k of monthKeys(first)) {
+    if (k > todayK || !scheduled(g, k)) continue;
+    if (g.kind === 'week') {
+      if (fromDK(k).getDay() !== 0) continue;
+      const c = Math.min(weekCount(g, k), g.perWeek);
+      if (weekKeys(k)[6] >= todayK && c < g.perWeek) continue;
+      have += c; need += g.perWeek;
+    } else {
+      const st = status(g, k);
+      if (st === 'pending' && k === todayK) continue;
+      need++; if (st === 'ok') have++;
+    }
+  }
+  return { have, need, rate: need ? Math.round(have / need * 100) : null };
+}
+/* The daily chart of one month, right to left like the rest of the app (the 1st is on the right). */
+function monthChart(g, keys, todayK) {
+  const W = 320, H = 96, TOP = 12, BASE = 80, step = W / 31, bw = step - 2;
+  const num = g.type === 'number';
+  const vals = keys.map((k) => { const e = entry(g, k); return e && e.n != null ? +e.n : 0; });
+  const max = num ? Math.max(+g.target || 1, ...vals) : 1;
+  const y = (v) => BASE - (BASE - TOP) * v / max;
+  let out = '<svg class="mchart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(g.title) + ' - לפי ימים בחודש">';
+  keys.forEach((k, i) => {
+    const x = W - (i + 1) * step, e = entry(g, k), st = status(g, k), sel = mSel && mSel.g === g.id && mSel.k === k;
+    if (sel) out += '<rect class="sel" x="' + x + '" y="0" width="' + step + '" height="' + BASE + '"/>';
+    const bar = (cls, h) => '<path class="' + cls + '" d="M' + (x + 1) + ' ' + BASE + 'v' + -(h - 3) + 'q0 -3 3 -3h' + (bw - 6) + 'q3 0 3 3v' + (h - 3) + 'z"/>';
+    if (e) {
+      const h = num ? (e.n != null ? Math.max(3, BASE - y(+e.n)) : 8) : e.ok ? BASE - TOP : 14;
+      out += bar(e.ok ? 'ok' : 'no', h);
+    } else if (st === 'pending' && k <= todayK) out += '<circle class="nil" cx="' + (x + step / 2) + '" cy="' + (BASE - 4) + '" r="2"/>';
+    if (i === 0 || (i + 1) % 5 === 0) out += '<text x="' + (x + step / 2) + '" y="' + (H - 3) + '" text-anchor="middle">' + (i + 1) + '</text>';
+    out += '<rect class="hit" x="' + x + '" y="0" width="' + step + '" height="' + H + '" data-act="mday" data-gid="' + g.id + '" data-k="' + k + '"/>';
+  });
+  out += '<line class="base" x1="0" y1="' + BASE + '" x2="' + W + '" y2="' + BASE + '"/>';
+  if (num && +g.target > 0) out += '<line class="tgt" x1="0" y1="' + y(+g.target) + '" x2="' + W + '" y2="' + y(+g.target) + '"/><text x="2" y="' + (y(+g.target) - 3) + '" class="tl" text-anchor="end" direction="rtl">יעד ' + esc(g.target) + '</text>';
+  return out + '</svg>';
+}
+function mdayText(g, k) {
+  const e = entry(g, k), st = status(g, k);
+  const d = fromDK(k);
+  return d.getDate() + '.' + (d.getMonth() + 1) + ': ' + (e ? (e.n != null ? e.n + (g.unit ? ' ' + g.unit : e.w ? ' דקות' : '') + ' · ' : '') + (e.ok ? 'עמדת ✓' : 'לא הפעם') : st === 'off' ? 'לא מתוכנן' : 'בלי תשובה');
+}
+function renderMonth(todayK) {
+  const first = monthStart(monthOff), keys = monthKeys(first);
+  let have = 0, need = 0, cards = '';
+  G.goals.forEach((g) => {
+    if (!keys.some((k) => scheduled(g, k))) return;
+    const cur = monthStats(g, first, todayK), prev = monthStats(g, monthStart(monthOff - 1), todayK);
+    have += cur.have; need += cur.need;
+    let delta = '';
+    if (cur.rate != null && prev.rate != null) {
+      const d = cur.rate - prev.rate;
+      delta = d > 0 ? '▲ ' + d + ' נק׳ מהחודש הקודם' : d < 0 ? '▼ ' + -d + ' נק׳ מהחודש הקודם' : 'כמו בחודש הקודם';
+    }
+    const nums = g.type === 'number' ? keys.map((k) => entry(g, k)).filter((e) => e && e.n != null).map((e) => +e.n) : [];
+    const avg = nums.length ? 'ממוצע ' + Math.round(nums.reduce((a, b) => a + b, 0) / nums.length * 10) / 10 + (g.unit ? ' ' + g.unit : '') : '';
+    const trend = [-5, -4, -3, -2, -1, 0].map((i) => {
+      const m = monthStart(monthOff + i), s = monthStats(g, m, todayK);
+      return '<div><b>' + (s.rate == null ? '–' : s.rate + '%') + '</b><span><i style="height:' + (s.rate == null ? 0 : Math.max(2, s.rate * .34)) + 'px"></i></span>' + (MONTHS[m.getMonth()].length > 3 ? MONTHS[m.getMonth()].slice(0, 3) + '׳' : MONTHS[m.getMonth()]) + '</div>';
+    }).join('');
+    const rows = keys.filter((k) => entry(g, k)).map((k) => '<tr><td>' + esc(mdayText(g, k)) + '</td></tr>').join('');
+    cards += '<article class="goal"><div class="g-top"><div><div class="g-title">' + esc(g.title) + '</div><div class="g-sub">' + esc([targetText(g), avg, delta].filter(Boolean).join(' · ')) + '</div></div>' +
+      '<div class="g-st" style="color:var(--ink)">' + (cur.rate == null ? '–' : cur.rate + '%') + '</div></div>' +
+      monthChart(g, keys, todayK) +
+      '<div class="mread" role="status">' + (mSel && mSel.g === g.id && keys.includes(mSel.k) ? esc(mdayText(g, mSel.k)) : '') + '</div>' +
+      '<div class="g-sub">עמידה ביעד ב־6 החודשים האחרונים</div><div class="trend">' + trend + '</div>' +
+      (rows ? '<details class="mtable" data-gid="' + g.id + '"' + (mOpen.has(g.id) ? ' open' : '') + '><summary>הנתונים כטבלה</summary><table>' + rows + '</table></details>' : '') +
+      '</article>';
+  });
+  const title = MONTHS[first.getMonth()] + ' ' + first.getFullYear();
+  let h = '<div class="wknav"><button data-act="mo" data-n="-1" aria-label="חודש קודם">›</button><div class="dl">' + title + '</div>' +
+    '<button data-act="mo" data-n="1" aria-label="חודש הבא"' + (monthOff >= 0 ? ' disabled style="opacity:.4"' : '') + '>‹</button></div>';
+  h += need ? hero(have / need, Math.round(have / need * 100) + '%', 'עמדת ב־' + have + ' מתוך ' + need, title, have === need) : '<div class="sum">אין עדיין נתונים לחודש הזה.</div>';
+  if (cards) h += '<div class="mlegend"><span><i style="height:12px;background:var(--c-ok)"></i>עמדת (עמודה)</span><span><i style="height:6px;background:var(--c-no)"></i>לא הפעם</span><span><i style="height:6px;width:6px;border-radius:50%;background:var(--line)"></i>בלי תשובה</span></div>';
+  return h + '<section class="section"><h2>מגמה לפי יעד</h2><div class="list">' + (cards || '<div class="empty" style="padding:20px 12px">אין יעדים בחודש הזה.</div>') + '</div></section>';
+}
+
 /* ---------- tasks logic ---------- */
 function whenLabel(t) {
   if (!t.due) return '';
@@ -896,6 +1010,8 @@ function row(t, k) {
 }
 
 function renderStats(todayK) {
+  const seg = '<div class="seg" role="group" aria-label="תקופה">' + [['week', 'שבוע'], ['month', 'חודש']].map(([m, l]) => '<button data-act="smode" data-m="' + m + '" aria-pressed="' + (statsMode === m) + '">' + l + '</button>').join('') + '</div>';
+  if (statsMode === 'month') return seg + renderMonth(todayK);
   const wk = weekKeys(dk(addDays(startOfDay(new Date()), weekOff * 7)));
   const a = fromDK(wk[0]), b = fromDK(wk[6]);
   const MON = ['בינואר','בפברואר','במרץ','באפריל','במאי','ביוני','ביולי','באוגוסט','בספטמבר','באוקטובר','בנובמבר','בדצמבר'];
@@ -923,7 +1039,7 @@ function renderStats(todayK) {
   h += '<section class="section"><h2>מה עשיתי · ' + done.length + '</h2>';
   const ks = Object.keys(byDay).sort().reverse();
   h += ks.length ? ks.map((k) => '<div class="done-day"><h3>' + esc(dayLabel(k)) + '</h3>' + byDay[k].map((t) => '<div class="done-item">' + esc(t.title) + '</div>').join('') + '</div>').join('') : '<div class="empty" style="padding:20px 12px">עוד לא סומן כלום בשבוע הזה.</div>';
-  return h + '</section>';
+  return seg + h + '</section>';
 }
 
 const PRESETS = [
@@ -975,6 +1091,9 @@ $('sections').addEventListener('click', (e) => {
   if (a === 'goday') { viewDay = b.dataset.k; view = 'today'; render(); return window.scrollTo(0, 0); }
   if (a === 'gotoday') { viewDay = dk(new Date()); return render(); }
   if (a === 'wk') { weekOff = Math.min(0, weekOff + +b.dataset.n); return render(); }
+  if (a === 'smode') { statsMode = b.dataset.m; return render(); }
+  if (a === 'mo') { monthOff = Math.min(0, monthOff + +b.dataset.n); mSel = null; return render(); }
+  if (a === 'mday') { mSel = { g: gid, k: b.dataset.k }; return render(); }
   if (a === 'checkin') return startCheckin();
   if (a === 'ibon') { G.set.inbox = randCode(); saveGoals(); return render(); }
   if (a === 'iboff') { delete G.set.inbox; saveGoals(); return render(); }
@@ -1045,6 +1164,10 @@ $('sections').addEventListener('change', (e) => {
   const f = e.target.dataset && e.target.dataset.gf;
   if (f && gdraft) { gdraft[f] = e.target.value; if (f === 'type' || f === 'kind') render(); }
 });
+$('sections').addEventListener('toggle', (e) => {
+  const d = e.target.closest && e.target.closest('.mtable'); if (!d) return;
+  if (d.open) mOpen.add(+d.dataset.gid); else mOpen.delete(+d.dataset.gid);
+}, true);
 $('sections').addEventListener('input', (e) => {
   const f = e.target.dataset && e.target.dataset.gf; if (f && gdraft) { gdraft[f] = e.target.value; return; }
   const n = e.target.closest('.notetxt'); if (!n) return;
