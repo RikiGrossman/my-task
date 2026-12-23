@@ -378,7 +378,7 @@ form { display: flex; gap: 8px; align-items: stretch; }
 <h3>ילדים</h3>
 <p>האפליקציה אינה מיועדת לילדים מתחת לגיל 13.</p>
 <h3>מחיקת נתונים</h3>
-<p>אפשר למחוק את החשבון בכל זמן מתוך האפליקציה: חשבון ← מחיקת החשבון. החשבון וכל מה ששמור בו בענן נמחקים. המידע שבמכשיר נשאר עד שתמחקי את האפליקציה או את נתוניה.</p>
+<p>אפשר למחוק את החשבון בכל זמן מתוך האפליקציה: חשבון ← מחיקת החשבון. החשבון משותף לאפליקציות &quot;היום שלי&quot; ו&quot;אימון קצר&quot;: מחיקת כל החשבון מוחקת את הנתונים של שתיהן בענן. כשיש בחשבון נתוני אימונים, אפשר לבחור למחוק רק את הנתונים של היום שלי. המידע שבמכשיר נשאר עד שתמחקי את האפליקציה או את נתוניה.</p>
 <p>אפשר גם לפנות במייל אל support.baktanaenglish@gmail.com ולבקש מחיקה של הנתונים שנשמרו עליך. הבקשה תטופל בהקדם האפשרי.</p>
 <h3>שינויים במדיניות</h3>
 <p>ייתכנו עדכונים במסמך זה. הגרסה העדכנית תופיע באפליקציה, עם תאריך העדכון.</p>
@@ -650,6 +650,8 @@ async function cloudGet() {
   if (!r.ok) throw new Error('GET ' + r.status);
   const f = (await r.json()).fields || {};
   const sv = (k) => f[k] && f[k].stringValue;
+  // the document is shared with the workout app: with nothing of ours in it, there is nothing to download
+  if (!f.tasks && !f.goals) return null;
   return { tasks: JSON.parse(sv('tasks') || '[]'), goals: sv('goals') ? JSON.parse(sv('goals')) : null, updated: Number(f.updated && f.updated.integerValue) || 0 };
 }
 async function cloudPush() {
@@ -672,6 +674,19 @@ function applyCloud(c) {
   render();
   convertReportTasks();
 }
+/* The account (and users/<uid>) is shared with the workout app "אימון קצר", which keeps json + wUpdated there.
+   null = couldn't check, which is treated like "yes". */
+async function hasWorkoutData() {
+  try {
+    const r = await fetch(docUrl(), { headers: { Authorization: 'Bearer ' + await token() } });
+    if (r.status === 404) return false;
+    if (!r.ok) return null;
+    const f = (await r.json()).fields || {};
+    return !!(f.json || f.wUpdated);
+  } catch (e) { return null; }
+}
+/* the fields this app owns in the shared document */
+const MY_FIELDS = ['tasks', 'goals', 'updated', 'inbox'];
 /* first = right after signing in: decide between this device's data and the cloud's */
 async function cloudSync(first) {
   if (!acct || !cloudReady()) return;
@@ -688,6 +703,21 @@ async function cloudSync(first) {
   } catch (e) { syncMsg = e.message === 'AUTH' ? 'צריך להתחבר מחדש.' : 'אין חיבור לענן כרגע. הנתונים נשמרים במכשיר ויסונכרנו אחר כך.'; }
   acctRender();
 }
+function delView(msg) {
+  const other = acctRender.other;
+  if (other === undefined) return msg('בודק מה שמור בחשבון...') + '<button class="btn" data-a="delno">ביטול</button>';
+  const shared = other !== false;
+  const confirmHow = acct.google ? 'תיפתח כניסה מחדש עם Google.' : 'צריך להקליד את הסיסמה.';
+  return (shared
+    ? '<p style="margin:0"><b>החשבון משותף ל"היום שלי" ול"אימון קצר".</b></p>' +
+      '<p style="margin:0">מחיקת הנתונים של "היום שלי" בלבד משאירה את החשבון ואת נתוני האימונים.</p>' +
+      '<p style="margin:0;color:var(--late)">מחיקת כל החשבון תמחק לתמיד גם את נתוני האימונים והתכניות ששמורים בענן, ואי אפשר יהיה להתחבר איתו לאף אחת מהאפליקציות.</p>' +
+      '<p style="margin:0">הנתונים שבמכשיר נשארים. לאישור ' + (acct.google ? '' : 'של כל אחת מהאפשרויות ') + confirmHow + '</p>'
+    : '<p style="margin:0"><b>מחיקת החשבון</b> מוחקת לתמיד את החשבון ואת כל מה ששמור בו בענן. החשבון משמש גם להתחברות ל"אימון קצר". הנתונים שבמכשיר נשארים. לאישור ' + confirmHow + '</p>') +
+    (acct.google ? '' : '<input id="aPass" type="password" dir="ltr" autocomplete="current-password" placeholder="סיסמה" aria-label="סיסמה">') + msg(syncMsg, true) +
+    (shared ? '<button class="btn" data-a="delmine">למחוק רק את נתוני "היום שלי"</button>' : '') +
+    '<button class="btn danger" data-a="delgo">' + (shared ? 'למחוק את כל החשבון לתמיד' : 'למחוק את החשבון לתמיד') + '</button><button class="btn" data-a="delno">ביטול</button>';
+}
 function acctRender() {
   const el = $('acct'); if (el.hidden) return;
   const msg = (t, err) => '<div class="acct-msg' + (err ? ' err' : '') + '" id="acctMsg" role="status">' + esc(t || '') + '</div>';
@@ -697,9 +727,7 @@ function acctRender() {
   } else if (acct) {
     h = '<h2>החשבון שלי</h2><p dir="ltr" style="margin:0;text-align:right">' + esc(acct.email || '') + '</p><p style="margin:0">הנתונים נשמרים בחשבון, ואפשר להתחבר איתו מכל מכשיר או אחרי התקנה מחדש.</p>' +
       (acctRender.del
-        ? '<p style="margin:0"><b>מחיקת החשבון</b> מוחקת את החשבון ואת כל מה ששמור בו בענן, לתמיד. הנתונים שבמכשיר הזה נשארים. כדי לאשר, ' + (acct.google ? 'תיפתח כניסה מחדש עם Google.' : 'כתבי את הסיסמה.') + '</p>' +
-          (acct.google ? '' : '<input id="aPass" type="password" dir="ltr" autocomplete="current-password" placeholder="סיסמה" aria-label="סיסמה">') + msg(syncMsg, true) +
-          '<button class="btn danger" data-a="delgo">למחוק את החשבון לתמיד</button><button class="btn" data-a="delno">ביטול</button>'
+        ? delView(msg)
         : msg(syncMsg) + '<button class="btn pri" data-a="sync">סנכרון עכשיו</button><button class="btn danger" data-a="out">התנתקות</button><button class="btn danger" data-a="del">מחיקת החשבון</button><button class="btn" data-a="close">סגירה</button>');
   } else {
     const reg = acctRender.reg;
@@ -713,7 +741,9 @@ function acctRender() {
       (reg ? '' : '<button class="btn" data-a="reset">שכחתי סיסמה</button>') + '<button class="btn" data-a="close">סגירה</button>';
   }
   const keep = el.querySelector('#aEmail') ? [$('aEmail').value, $('aPass').value, $('aTerms').checked] : null;
+  const typed = $('aPass') && acctRender.del ? $('aPass').value : '';
   el.innerHTML = '<div class="acct-in" role="dialog" aria-modal="true">' + h + '<button class="link-btn acct-privacy" type="button" data-a="terms">תנאי שימוש ומדיניות פרטיות</button></div>';
+  if (typed && $('aPass')) $('aPass').value = typed;
   if (keep && $('aEmail')) { $('aEmail').value = keep[0]; $('aPass').value = keep[1]; $('aTerms').checked = keep[2]; }
 }
 function acctOpen() { syncMsg = ''; acctRender.del = false; $('acct').hidden = false; acctRender(); }
@@ -725,8 +755,12 @@ async function acctAct(a) {
   if (a === 'toggle') { acctRender.reg = !acctRender.reg; syncMsg = ''; return acctRender(); }
   if (a === 'out') { clearTimeout(pushTimer); if (meta.local > (meta.synced || 0)) await cloudPush(); acct = null; saveAcct(); meta = {}; saveMeta(); $('acct').hidden = true; toast('התנתקת. הנתונים נשארו במכשיר הזה.'); return; }
   if (a === 'sync') { syncMsg = 'מסנכרנת...'; acctRender(); await cloudSync(false); return; }
-  if (a === 'del' || a === 'delno') { acctRender.del = a === 'del'; syncMsg = ''; return acctRender(); }
-  if (a === 'delgo') {
+  if (a === 'del' || a === 'delno') {
+    acctRender.del = a === 'del'; acctRender.other = undefined; syncMsg = ''; acctRender();
+    if (a === 'del') { const other = await hasWorkoutData(); if (acctRender.del) { acctRender.other = other; acctRender(); } }
+    return;
+  }
+  if (a === 'delgo' || a === 'delmine') {
     const pw = $('aPass') ? $('aPass').value : '';
     if (!acct.google && !pw) return err('כתבי את הסיסמה כדי לאשר.');
     syncMsg = 'מוחקת...'; acctRender();
@@ -735,6 +769,15 @@ async function acctAct(a) {
       if (acct.google) setSession(await googleLogin(), true);
       else setSession(await authCall('signInWithPassword', { email: acct.email, password: pw, returnSecureToken: true }));
       clearTimeout(pushTimer);
+      while (syncing) await new Promise((ok) => setTimeout(ok, 100)); // a save still on its way would bring the data back
+      if (a === 'delmine') {
+        // only our fields; the account and the workout data stay. Signing out, so nothing is uploaded again.
+        const r = await fetch(docUrl() + '?' + MY_FIELDS.map((k) => 'updateMask.fieldPaths=' + k).join('&'), { method: 'PATCH', headers: { Authorization: 'Bearer ' + acct.idToken, 'Content-Type': 'application/json' }, body: '{}' });
+        if (!r.ok) throw new Error('DEL ' + r.status);
+        clearTimeout(pushTimer); acct = null; saveAcct(); meta = {}; saveMeta(); acctRender.del = false;
+        $('acct').hidden = true; toast('נתוני "היום שלי" נמחקו מהענן, ובוצעה התנתקות. החשבון ונתוני האימונים נשארו.');
+        return;
+      }
       const r = await fetch(docUrl(), { method: 'DELETE', headers: { Authorization: 'Bearer ' + acct.idToken } });
       if (!r.ok && r.status !== 404) throw new Error('DEL ' + r.status);
       await authCall('delete', { idToken: acct.idToken });
