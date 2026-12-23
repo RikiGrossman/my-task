@@ -15,28 +15,31 @@
 <body>
 <main lang="he">
 <h1>מדיניות פרטיות: היום שלי</h1>
-<p class="date">עודכן לאחרונה: 14 בדצמבר 2026</p>
+<p class="date">עודכן לאחרונה: 23 בדצמבר 2026</p>
 
 <p>היום שלי היא אפליקציה לניהול משימות ויעדים יומיים. הדף הזה מסביר איזה מידע האפליקציה שומרת, איפה, ואיך אפשר למחוק אותו.</p>
 
 <h2>מה נשמר במכשיר</h2>
-<p>המשימות, היעדים, התזכורות וההגדרות נשמרים במכשיר שלך. אפשר להשתמש בכל האפליקציה בלי חשבון, ואז שום דבר מזה לא יוצא מהמכשיר.</p>
+<p>המשימות, היעדים והתשובות להם (למשל קלוריות, אימון או דקות לימוד), התזכורות וההגדרות נשמרים במכשיר. אפשר להשתמש בכל האפליקציה בלי חשבון, ואז האפליקציה לא שולחת את המידע הזה לשום מקום. אם גיבוי אנדרואיד מופעל במכשיר, ייתכן שהנתונים נכללים בגיבוי של המכשיר בחשבון Google, לפי הגדרות הטלפון.</p>
 
 <h2>חשבון וסנכרון (לא חובה)</h2>
-<p>אם תבחרי ליצור חשבון, נשמרים כתובת האימייל והסיסמה שלך (דרך Firebase Authentication של Google), וגם עותק של המשימות והיעדים שלך (ב-Cloud Firestore של Google), כדי שתוכלי להתחבר מכל מכשיר. המידע עובר בחיבור מוצפן (HTTPS), ורק את יכולה לקרוא אותו אחרי התחברות.</p>
+<p>ביצירת חשבון נשמרים כתובת האימייל והסיסמה (דרך Firebase Authentication של Google), ועותק של המשימות, היעדים והתשובות (ב-Cloud Firestore של Google), כדי שאפשר יהיה להתחבר מכל מכשיר. בכניסה עם Google נשמרים ב-Firebase כתובת האימייל, השם ותמונת הפרופיל של חשבון Google. המידע עובר בחיבור מוצפן (HTTPS), והגישה לנתונים בחשבון מחייבת התחברות אליו.</p>
 
 <h2>הקלטה קולית</h2>
-<p>כשמוסיפים משימה בקול, האפליקציה משתמשת בשירות זיהוי הדיבור של מכשיר האנדרואיד כדי להפוך את הדיבור לטקסט. האפליקציה עצמה לא שומרת ולא שולחת הקלטות.</p>
+<p>בהוספת משימה בקול, שירות זיהוי הדיבור של מכשיר האנדרואיד הופך את הדיבור לטקסט. האפליקציה עצמה לא שומרת ולא שולחת הקלטות.</p>
 
-<h2>תיבת דואר למשימות (לא חובה)</h2>
-<p>אם תפעילי את תיבת הדואר, משימות שנשלחות אליה עם הקוד הפרטי שלך נשמרות זמנית ב-Cloud Firestore עד שהאפליקציה מושכת אותן, ואז הן נמחקות משם.</p>
+<h2>תיבת דואר ואפליקציות מחוברות (לא חובה)</h2>
+<p>אפליקציות שמחוברות (אפליקציית האימונים, Baktana English או Claude) יכולות לשלוח להיום שלי משימה או דיווח, למשל "עשיתי אימון, 20 דקות". זה נעשה דרך החשבון או עם קוד פרטי. ההודעות נשמרות זמנית ב-Cloud Firestore עד שהאפליקציה מושכת אותן, ואז הן נמחקות משם.</p>
+
+<h2>חיבורים נוספים לאינטרנט</h2>
+<p>הגופן של האפליקציה נטען משרתי Google Fonts. עדכוני גרסה: בגרסת Google Play דרך Google Play; בגרסה שמותקנת מ-GitHub האפליקציה בודקת באתר GitHub. בחיבורים כאלה השרת רואה את כתובת ה-IP, כמו בכל גלישה.</p>
 
 <h2>מה לא קורה</h2>
-<p>אין באפליקציה פרסומות, אין כלי מעקב או אנליטיקה, והמידע שלך לא נמכר ולא מועבר לאף אחד.</p>
+<p>אין באפליקציה פרסומות, כלי מעקב או אנליטיקה. המידע לא נמכר ולא מועבר לגורמים אחרים, מלבד ספקי השירות שצוינו כאן לצורך הפעלת האפליקציה, או אם יש חובה על פי דין.</p>
 
 <h2 id="delete">מחיקת החשבון והמידע</h2>
-<p>אפשר למחוק את החשבון בכל זמן מתוך האפליקציה: <b>חשבון ← מחיקת החשבון</b>, ואז להזין את הסיסמה. החשבון וכל מה ששמור בו בענן נמחקים מיד ולתמיד. המידע שבמכשיר נשאר עד שתמחקי את האפליקציה.</p>
-<p>אם אין לך גישה לאפליקציה, אפשר לבקש מחיקה במייל <a href="mailto:support.baktanaenglish@gmail.com">support.baktanaenglish@gmail.com</a> מכתובת האימייל של החשבון. נמחק את החשבון ואת כל המידע שלו תוך 30 יום.</p>
+<p>אפשר למחוק את החשבון בכל זמן מתוך האפליקציה: <b>חשבון ← מחיקת החשבון</b>, ואז לאשר בסיסמה (או בכניסה מחדש עם Google). החשבון והנתונים ששמורים בו בענן נמחקים. המידע שבמכשיר נשאר עד למחיקת האפליקציה או הנתונים שלה.</p>
+<p>בלי גישה לאפליקציה אפשר לבקש מחיקה במייל <a href="mailto:support.baktanaenglish@gmail.com">support.baktanaenglish@gmail.com</a> מכתובת האימייל של החשבון. נמחק את החשבון ואת המידע שלו תוך 30 יום.</p>
 
 <h2>ילדים</h2>
 <p>האפליקציה לא מיועדת לילדים מתחת לגיל 13.</p>
@@ -49,21 +52,23 @@
 
 <section lang="en">
 <h1>Privacy Policy: היום שלי (My Day)</h1>
-<p class="date">Last updated: December 14, 2026</p>
+<p class="date">Last updated: December 23, 2026</p>
 <p>היום שלי is an app for daily tasks and goals. This page explains what the app stores, where, and how to delete it.</p>
 <h2>On your device</h2>
-<p>Tasks, goals, reminders and settings are stored on your device. The whole app works without an account, and then none of this leaves the device.</p>
+<p>Tasks, goals and your answers to them (such as calories, workouts or study minutes), reminders and settings are stored on your device. The whole app works without an account, and then the app does not send this information anywhere. If Android backup is on, the data may be included in your device backup in your Google account, depending on your phone settings.</p>
 <h2>Account and sync (optional)</h2>
-<p>If you create an account, your email address and password are stored with Google Firebase Authentication, and a copy of your tasks and goals is stored in Google Cloud Firestore so you can sign in from any device. Data is sent over an encrypted connection (HTTPS) and only you can read it after signing in.</p>
+<p>If you create an account, your email address and password are stored with Google Firebase Authentication, and a copy of your tasks, goals and answers is stored in Google Cloud Firestore so you can sign in from any device. With Google Sign-In, Firebase stores your Google account's email address, name and profile picture. Data is sent over an encrypted connection (HTTPS), and reading your account data requires signing in to it.</p>
 <h2>Voice input</h2>
 <p>Adding a task by voice uses the Android device's speech recognition service to turn speech into text. The app itself does not store or send recordings.</p>
-<h2>Task inbox (optional)</h2>
-<p>If you turn on the inbox, tasks sent to it with your private code are kept in Cloud Firestore only until the app collects them, and are then deleted.</p>
+<h2>Task inbox and connected apps (optional)</h2>
+<p>Connected apps (the workout app, Baktana English or Claude) can send a task or a report, such as "I worked out for 20 minutes", through your account or with your private code. These messages are kept in Cloud Firestore only until the app collects them, and are then deleted.</p>
+<h2>Other internet connections</h2>
+<p>The app's font is loaded from Google Fonts. Updates come from Google Play in the Play edition; the edition installed from GitHub checks GitHub. As with any web request, those servers see your IP address.</p>
 <h2>What we don't do</h2>
-<p>No ads, no tracking or analytics, and your data is never sold or shared.</p>
+<p>No ads, tracking or analytics. Your data is not sold, and is not shared with anyone other than the service providers named here to run the app, or where the law requires it.</p>
 <h2 id="delete-en">Deleting your account and data</h2>
-<p>You can delete your account at any time in the app: <b>Account → מחיקת החשבון</b> (Delete account), then enter your password. The account and everything stored with it in the cloud are deleted immediately and permanently. Data on the device stays until you uninstall the app.</p>
-<p>If you can't open the app, email <a href="mailto:support.baktanaenglish@gmail.com">support.baktanaenglish@gmail.com</a> from your account's email address to request deletion. We delete the account and all its data within 30 days.</p>
+<p>You can delete your account at any time in the app: <b>חשבון (Account) → מחיקת החשבון (Delete account)</b>, then confirm with your password (or by signing in with Google again). The account and the data stored with it in the cloud are deleted. Data on the device stays until you uninstall the app or clear its data.</p>
+<p>If you can't open the app, email <a href="mailto:support.baktanaenglish@gmail.com">support.baktanaenglish@gmail.com</a> from your account's email address to request deletion. We delete the account and its data within 30 days.</p>
 <h2>Children</h2>
 <p>The app is not directed at children under 13.</p>
 <h2>Contact</h2>
