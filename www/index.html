@@ -670,7 +670,7 @@ function applyCloud(c) {
   meta.local = meta.synced = c.updated; saveMeta();
   if (NATIVE) nativeSync();
   render();
-  convertWorkoutTasks();
+  convertReportTasks();
 }
 /* first = right after signing in: decide between this device's data and the cloud's */
 async function cloudSync(first) {
@@ -1175,7 +1175,7 @@ $('sections').addEventListener('change', (e) => {
     t.due = d.getTime(); t.notified = false; if (!old) t.hasTime = false;
     save(); toast('הועבר ל' + dayLabel(di.value)); return render();
   }
-  if (e.target.id === 'setWGoal') { const v = +e.target.value; if (v) G.set.wGoal = v; else delete G.set.wGoal; saveGoals(); convertWorkoutTasks(); return render(); }
+  if (e.target.id === 'setWGoal' || e.target.id === 'setEGoal') { const v = +e.target.value, key = e.target.id === 'setWGoal' ? 'wGoal' : 'eGoal'; if (v) G.set[key] = v; else delete G.set[key]; saveGoals(); convertReportTasks(); return render(); }
   if (e.target.id === 'setOn') { G.set.on = e.target.checked; saveGoals(); return; }
   if (e.target.id === 'setEveOn') { G.set.eveOn = e.target.checked; saveGoals(); return; }
   if (e.target.id === 'setEveTime') { if (e.target.value) { G.set.eveTime = e.target.value; saveGoals(); } return; }
@@ -1432,14 +1432,18 @@ function copyText(t, ok) {
 }
 function inboxCard() {
   const c = G.set.inbox, viaAcct = !!(acct && cloudReady());
-  let h = '<div class="form-card"><div><b>תיבת דואר</b><div class="g-sub">דרך להכניס משימות מבחוץ, למשל מאפליקציית האימונים או מ־Claude. הן נכנסות למשימות בפתיחה הבאה של האפליקציה.</div></div>' +
+  let h = '<div class="form-card"><div><b>תיבת דואר</b><div class="g-sub">דרך להכניס משימות מבחוץ, מאפליקציית האימונים, מ-Baktana English או מ־Claude. הן נכנסות בפתיחה הבאה של האפליקציה.</div></div>' +
     '<div class="g-sub" style="color:' + (viaAcct ? 'var(--ok)' : 'var(--late)') + ';font-weight:700">' + (viaAcct ? 'פעילה דרך החשבון שלך, בלי שום הגדרה.' : 'כדי שתעבוד בלי הגדרות, התחברי לחשבון (כפתור "חשבון" למעלה).') + '</div>';
-  const wg = workoutGoal();
-  h += '<div><label for="setWGoal">אימון מאפליקציית האימונים מסמן את היעד</label><select id="setWGoal">' +
-    '<option value="0"' + (!G.set.wGoal ? ' selected' : '') + '>אוטומטי (יעד שהשם שלו כולל "אימון")' + (!G.set.wGoal && wg ? ': ' + esc(wg.title) : '') + '</option>' +
-    G.goals.filter((g) => !g.paused).map((g) => '<option value="' + g.id + '"' + (G.set.wGoal === g.id ? ' selected' : '') + '>' + esc(g.title) + '</option>').join('') +
-    '<option value="-1"' + (G.set.wGoal === -1 ? ' selected' : '') + '>בלי יעד, להוסיף כמשימה</option></select>' +
-    (!wg && G.set.wGoal !== -1 ? '<div class="g-sub">אין יעד אימון, אז אימונים ייכנסו כמשימה.</div>' : '') + '</div>';
+  const pick = (kind, id, label, hint, none) => {
+    const key = AUTO[kind].set, g = autoGoal(kind);
+    return '<div><label for="' + id + '">' + label + '</label><select id="' + id + '">' +
+      '<option value="0"' + (!G.set[key] ? ' selected' : '') + '>אוטומטי (' + hint + ')' + (!G.set[key] && g ? ': ' + esc(g.title) : '') + '</option>' +
+      G.goals.filter((x) => !x.paused).map((x) => '<option value="' + x.id + '"' + (G.set[key] === x.id ? ' selected' : '') + '>' + esc(x.title) + '</option>').join('') +
+      '<option value="-1"' + (G.set[key] === -1 ? ' selected' : '') + '>בלי יעד, להוסיף כמשימה</option></select>' +
+      (!g && G.set[key] !== -1 ? '<div class="g-sub">' + none + '</div>' : '') + '</div>';
+  };
+  h += pick('workout', 'setWGoal', 'אימון מאפליקציית האימונים מסמן את היעד', 'יעד שהשם שלו כולל "אימון"', 'אין יעד אימון, אז אימונים ייכנסו כמשימה.');
+  h += pick('english', 'setEGoal', 'לימוד מ-Baktana English מסמן את היעד', 'יעד שהשם שלו כולל "אנגלית"', 'אין יעד אנגלית, אז לימוד ייכנס כמשימה.');
   h += '<details><summary style="min-height:44px;display:flex;align-items:center;cursor:pointer">אפשרות מתקדמת: קוד סודי (לכתיבה בלי חשבון)</summary>';
   if (!c) h += '<button class="btn pri" data-act="ibon">הפעלת קוד סודי</button>';
   else h += '<div><label>שלב 1: להדביק חוקים ב־Firestore (פעם אחת)</label><div class="g-sub">ב־Firebase Console: Firestore Database ← Rules. מחליפים את כל הטקסט בחוקים האלה ולוחצים Publish.</div><button class="btn" style="margin-top:6px" data-act="ibrules">העתקת החוקים</button></div>' +
@@ -1456,33 +1460,43 @@ function inboxTask(src, f, i) {
   if (f.note && f.note.stringValue) t.note = f.note.stringValue;
   return t;
 }
-/* a workout from the workout app marks the workout goal as done, with its minutes, instead of adding a task */
-const W_RE = /^עשיתי אימון[\s\S]*?(\d+)\s*דקות/;
-function workoutGoal() {
+/* Reports from the other apps ("I did X · N minutes") mark the matching goal as done, with the minutes, instead of
+   adding a task. Workout app: "עשיתי אימון … · 20 דקות ✓". Baktana English: the same shape, naming English. */
+const AUTO = {
+  english: { set: 'eGoal', label: 'אנגלית', re: /^\s*עשיתי(?=[\s\S]*?(?:אנגלית|english|baktana))[\s\S]*?(\d+)\s*(?:דקות|דקה|דק׳)/i, goal: /אנגלית|english/i },
+  workout: { set: 'wGoal', label: 'האימון', re: /^עשיתי אימון[\s\S]*?(\d+)\s*דקות/, goal: /אימון|ספורט|כושר/ }
+};
+function autoGoal(kind) {
+  const a = AUTO[kind], id = G.set[a.set];
+  if (id === -1) return null;
   const live = G.goals.filter((g) => !g.paused);
-  const pick = G.set.wGoal && live.find((g) => g.id === G.set.wGoal);
-  if (G.set.wGoal === -1) return null;
-  return pick || live.find((g) => /אימון|ספורט|כושר/.test(g.title)) || null;
+  return (id && live.find((g) => g.id === id)) || live.find((g) => a.goal.test(g.title)) || null;
 }
-function logWorkout(src, text, dayK) {
-  const m = W_RE.exec(text || ''); if (!m) return false;
-  const g = workoutGoal(); if (!g) return false;
+/* returns the kind ('english' / 'workout') when the text was recorded on a goal, otherwise null.
+   English is checked first, so "אימון אנגלית" doesn't count as a workout. */
+function logAuto(src, text, dayK) {
+  const kind = Object.keys(AUTO).find((x) => AUTO[x].re.test(text || ''));
+  if (!kind) return null;
+  const g = autoGoal(kind); if (!g) return null;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dayK)) dayK = dk(new Date());
   const seen = G.set.wSeen = G.set.wSeen || [];
-  if (seen.includes(src)) return true;
-  const mins = parseInt(m[1], 10) || 0, e = entry(g, dayK);
-  const n = (e && e.w ? e.n || 0 : 0) + mins;
-  (G.log[dayK] = G.log[dayK] || {})[g.id] = { ok: g.type === 'number' ? (g.dir === 'max' ? n <= g.target : n >= g.target) : true, n, w: 1 };
-  seen.push(src); if (seen.length > 60) seen.splice(0, seen.length - 60);
+  if (seen.includes(src)) return kind;
+  const mins = parseInt(AUTO[kind].re.exec(text)[1], 10) || 0, e = entry(g, dayK);
+  // several reports add up; an amount typed by hand is never lowered (it may be the same session)
+  const n = !e || e.n == null ? mins : e.w ? e.n + mins : Math.max(e.n, mins);
+  const ok = g.type === 'number' ? (g.dir === 'max' ? n <= g.target : n >= g.target) : true;
+  (G.log[dayK] = G.log[dayK] || {})[g.id] = { ok, n, w: 1 };
+  seen.push(src); if (seen.length > 200) seen.splice(0, seen.length - 200);
   saveGoals();
-  return true;
+  return kind;
 }
-/* workouts that already came in as tasks before this change: move them onto the goal */
-function convertWorkoutTasks() {
+/* reports that already came in as tasks (before this, or before the goal existed): move them onto the goal */
+function convertReportTasks() {
   let n = 0;
   tasks = tasks.filter((t) => {
-    if (!/^a:w\d+$/.test(t.src || '')) return true;
-    const ts = +t.src.slice(3), k = dk(new Date(t.due || ts));
-    if (logWorkout(t.src, t.title, k)) { n++; return false; }
+    if (!t.fromClaude || t.done) return true;
+    const ts = /^a:[a-z]+(\d{12,})$/i.exec(t.src || '');
+    if (logAuto(t.src, t.title, dk(new Date(t.due || (ts ? +ts[1] : t.id))))) { n++; return false; }
     return true;
   });
   if (n) { save(); render(); }
@@ -1501,16 +1515,17 @@ async function inboxPull(manual) {
         if (r.ok) {
           const m = (((await r.json()).fields || {}).inbox || {}).mapValue;
           const ent = Object.entries((m && m.fields) || {});
-          let wk = 0;
+          const marked = new Set();
           for (const [key, v] of ent) {
             const f = (v.mapValue && v.mapValue.fields) || {};
             const t = inboxTask('a:' + key, f, added);
             got++;
-            if (t && logWorkout(t.src, t.title, f.date && f.date.stringValue || dk(new Date()))) { wk++; continue; }
+            const kind = t && logAuto(t.src, t.title, f.date && f.date.stringValue || dk(new Date()));
+            if (kind) { marked.add(AUTO[kind].label); continue; }
             if (t && !tasks.some((x) => x.src === t.src)) { tasks.push(t); added++; }
           }
           if (added) { save(); render(); }
-          if (wk) { toast('האימון סומן ביעד ✓'); render(); }
+          if (marked.size) { toast('סומן ביעד ✓ ' + [...marked].join(', ')); render(); }
           if (ent.length) await fetch(docUrl() + '?' + ent.map(([k]) => 'updateMask.fieldPaths=inbox.' + encodeURIComponent(k)).join('&'), { method: 'PATCH', headers: { Authorization: 'Bearer ' + tk, 'Content-Type': 'application/json' }, body: '{}' }).catch(() => {});
         }
       } catch (e) { msg = 'אין חיבור לחשבון כרגע.'; }
@@ -1524,7 +1539,8 @@ async function inboxPull(manual) {
       for (const d of docs) {
         const f = d.fields || {}, t = inboxTask(d.name.split('/').pop(), f, added);
         got++;
-        if (t && logWorkout('c:' + t.src, t.title, f.date && f.date.stringValue || dk(new Date()))) { toast('האימון סומן ביעד ✓'); continue; }
+        const kind = t && logAuto('c:' + t.src, t.title, f.date && f.date.stringValue || dk(new Date()));
+        if (kind) { toast('סומן ביעד ✓ ' + AUTO[kind].label); render(); continue; }
         if (t && !tasks.some((x) => x.src === t.src)) { tasks.push(t); added++; n++; }
       }
       if (n) { save(); render(); }
@@ -1539,7 +1555,7 @@ async function inboxPull(manual) {
 }
 setInterval(() => { if (!document.hidden) inboxPull(false); }, 120000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) inboxPull(false); });
-setTimeout(() => { convertWorkoutTasks(); inboxPull(false); }, 3000);
+setTimeout(() => { convertReportTasks(); inboxPull(false); }, 3000);
 
 /* reminders while the page is open */
 async function bellState() {
